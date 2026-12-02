@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "displayName": "Kleinen UI-Fehler beheben",
+  "maxRework": 0,
+  "context": "Der manuelle Starttext beschreibt den konkreten Fehler. Das Ergebnis ist ein geprüfter Fix im Worktree zur persönlichen Abnahme. Push, Pull Request und Merge liegen außerhalb dieses Ablaufs.",
+  "nodes": [
+    { "id": "start", "kind": "start", "x": 0, "y": 0 },
+    {
+      "id": "analyse", "kind": "analysis", "x": 250, "y": 0,
+      "profile": "default",
+      "prompt": "Leite aus dem Starttext genau ein Schreibpaket für modgud-ui ab. Beschreibe den fehlerhaften Bedienweg, das beobachtbare Sollverhalten und die zu prüfenden bisherigen Bedienwege. Überlasse die Ursachenprüfung und die Änderung dem UI-Agenten. Fehlt für die Reproduktion eine entscheidende Angabe, kläre sie in der Session."
+    },
+    {
+      "id": "ui", "kind": "pool", "x": 500, "y": 0,
+      "label": "UI-Fix",
+      "members": [{
+        "profile": "modgud-ui",
+        "briefing": "Bei Browser-Autofill prüfe den betroffenen Browser und Passwortmanager mit Test-Zugangsdaten. Prüfe, ob die Anmeldung direkt nach dem Befüllen ohne manuelle Eingabe gelingt, die reguläre Eingabe funktioniert und leere Pflichtfelder die Anmeldung verhindern. Ein Playwright-fill() allein belegt natives Autofill nicht. Stelle für die anschließende Typprüfung die Frontend-Abhängigkeiten im Worktree anhand des Projekt-Lockfiles bereit."
+      }],
+      "allowTemporary": false,
+      "reviewMode": "off"
+    },
+    {
+      "id": "typpruefung", "kind": "quality", "x": 750, "y": 0,
+      "label": "Frontend-Typprüfung",
+      "program": "pnpm",
+      "arguments": ["--dir", "src/frontend-vue", "run", "type-check"],
+      "timeoutSeconds": 600
+    },
+    { "id": "ende", "kind": "end", "x": 1000, "y": 0 }
+  ],
+  "edges": [
+    { "from": "start", "port": "next", "to": "analyse" },
+    { "from": "analyse", "port": "next", "to": "ui" },
+    { "from": "ui", "port": "next", "to": "typpruefung" },
+    { "from": "typpruefung", "port": "pass", "to": "ende" }
+  ]
+}
