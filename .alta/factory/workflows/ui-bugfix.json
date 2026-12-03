@@ -8,14 +8,14 @@
     {
       "id": "analyse", "kind": "analysis", "x": 250, "y": 0,
       "profile": "default",
-      "prompt": "Leite aus dem Starttext genau ein Schreibpaket für modgud-ui ab. Beschreibe den fehlerhaften Bedienweg, das beobachtbare Sollverhalten und die zu prüfenden bisherigen Bedienwege. Überlasse die Ursachenprüfung und die Änderung dem UI-Agenten. Fehlt für die Reproduktion eine entscheidende Angabe, kläre sie in der Session."
+      "prompt": "Leite aus der Beobachtung und dem erwarteten Verhalten genau ein Schreibpaket für modgud-ui ab. Gib bekannte Umgebungshinweise und unabhängige Abnahmekriterien weiter. Fehlende Reproduktionsschritte und unbestätigte Ursachen gehören als Untersuchungsfragen ins Paket. Frage erst nach, wenn ohne eine konkrete Information kein sinnvoller nächster Versuch möglich ist."
     },
     {
       "id": "ui", "kind": "pool", "x": 500, "y": 0,
       "label": "UI-Fix",
       "members": [{
         "profile": "modgud-ui",
-        "briefing": "Bei Browser-Autofill prüfe den betroffenen Browser und Passwortmanager mit Test-Zugangsdaten. Prüfe, ob die Anmeldung direkt nach dem Befüllen ohne manuelle Eingabe gelingt, die reguläre Eingabe funktioniert und leere Pflichtfelder die Anmeldung verhindern. Ein Playwright-fill() allein belegt natives Autofill nicht. Stelle für die anschließende Typprüfung die Frontend-Abhängigkeiten im Worktree anhand des Projekt-Lockfiles bereit."
+        "briefing": "Entwickle anhand der Meldung selbst einen Reproduktionsweg im genannten Browser. Nutze das dokumentierte lokale Setup und ein isoliertes Testprofil. Prüfe das beobachtbare Verhalten vor und nach dem Fix. Wenn du eine Browseraktion simulierst, erkläre, welchen Zustand der Test abdeckt und was am echten Browser offen ist. Stelle für die anschließende Typprüfung die Frontend-Abhängigkeiten im Worktree anhand des Projekt-Lockfiles bereit."
       }],
       "allowTemporary": false,
       "reviewMode": "off"
