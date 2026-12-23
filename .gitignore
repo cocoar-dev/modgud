@@ -393,8 +393,14 @@ nul
 # Lucide icons - generated via lucide-static, not committed
 src/frontend-vue/apps/frontend/public/icons/lucide/
 
-# Claude Code - local settings are user-specific
+# Claude Code - local settings and instructions are user-specific
 .claude/settings.local.json
+CLAUDE.local.md
+
+# CodeAlta - local plans, tasks and workflow run state (workflows and prompts are committed)
+.alta/plans/
+.alta/tasks/
+.alta/factory/state/
 
 # Vite
 *.local
