@@ -43,6 +43,13 @@ GDPR self-service and per-resource permission gating.
   for CRUD + SignalR change streams, `useHttpClient`, `useUI`); URL-fragment
   modals use `useRoutedModals` from `@cocoar/vue-fragment-parser`.
 
+## SignalARRR skill
+
+SignalARRR ships its documentation as an agent skill inside the server package.
+Install it once per clone (lands in the gitignored `.agents/skills/signalarrr`,
+symlinked into `.claude/skills`): `dotnet tool install --global agentskills-cli`,
+then `agentskills-cli add Cocoar.SignalARRR.Server` from the repository root.
+
 ## Databases (must always hold)
 
 Start a backend, run migrations, seeds, recovery commands or DB-backed tests
@@ -70,4 +77,7 @@ pnpm build
 
 # Docs, in docs
 pnpm build:all
+
+# Workflow scripts, from the repo root
+node --test .github/scripts/*.test.cjs
 ```
