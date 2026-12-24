@@ -88,8 +88,10 @@ public static class RegisterEndpoints
                 return Results.Ok(new RegisterResponseDto { Message = "OK." });
             }
 
+            var responseTime = UniformResponseTime.Start();
             var remoteIp = http.Connection.RemoteIpAddress?.ToString();
             var response = await selfReg.RegisterAsync(realm, dto, remoteIp, ct);
+            await responseTime.HoldAsync();
             return Results.Ok(response);
         })
         .WithName("Account_Register")

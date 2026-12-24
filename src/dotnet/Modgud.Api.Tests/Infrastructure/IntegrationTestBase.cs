@@ -102,6 +102,18 @@ public abstract class IntegrationTestBase : IAsyncLifetime, IDisposable
     /// the tenant set by <c>TenantContextMiddleware</c>; tests that resolve
     /// <c>IMessageBus</c> directly bypass the request pipeline and need this.
     /// </summary>
+    /// <summary>Until the mails of the background queue have reached the mail service.</summary>
+    protected async Task WaitForQueuedMailsAsync()
+    {
+        var queue = Factory.Services.GetRequiredService<Modgud.Infrastructure.Email.MailDispatchQueue>();
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (queue.Pending > 0)
+        {
+            Assert.True(DateTime.UtcNow < deadline, $"{queue.Pending} mails are still queued");
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+    }
+
     protected static IMessageBus GetTenantedMessageBus(IServiceScope scope, string tenantId = "system")
     {
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();

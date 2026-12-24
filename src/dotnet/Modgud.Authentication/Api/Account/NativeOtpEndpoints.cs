@@ -58,6 +58,7 @@ public static class NativeOtpEndpoints
             CancellationToken ct) =>
         {
             const string genericMessage = "If your email is registered, you will receive a verification code.";
+            var responseTime = UniformResponseTime.Start();
 
             // Per-(App⊕realm) master gate (default OFF), ADR-0011. Host-time: the
             // begin request carries no client_id, so the App (if any) comes from
@@ -100,7 +101,7 @@ public static class NativeOtpEndpoints
 
             if (!string.IsNullOrWhiteSpace(request.Email))
             {
-                // Anti-enumeration: EVERY branch returns the same body + jitter and
+                // Anti-enumeration: EVERY branch returns the same body at the same time and
                 // discards results. With the JIT posture an unknown email gets a
                 // registration code too, so "code sent" leaks nothing about
                 // existence (ADR-0011 OQ3 — JIT is anti-enumeration-safe).
@@ -115,9 +116,7 @@ public static class NativeOtpEndpoints
                     emailOtpService, registrationPipeline, inviteService, testAccounts, ct);
             }
 
-            // Same jitter on every branch (incl. success, which did real work) so
-            // response time carries no signal about whether the email exists.
-            await AntiTimingDelayAsync();
+            await responseTime.HoldAsync();
             return Results.Ok(new { Message = genericMessage });
         })
         .WithName("NativeOtp_Request")
@@ -130,7 +129,7 @@ public static class NativeOtpEndpoints
     /// <summary>
     /// Routes a native OTP request to the right issue path (ADR-0010 login +
     /// ADR-0011 JIT registration). All outcomes are silent (results discarded) so
-    /// the caller's uniform response + jitter is the only observable — no
+    /// the caller's uniform response is the only observable — no
     /// email-existence oracle.
     /// <list type="bullet">
     ///   <item>Known confirmed user → native login OTP.</item>
@@ -273,18 +272,5 @@ public static class NativeOtpEndpoints
         }
 
         return selfReg ? NativeOtpAction.CreateAndRegister : NativeOtpAction.None;
-    }
-
-    /// <summary>
-    /// Random delay (100-300ms) to mask whether an email exists. Non-security
-    /// jitter — Random.Shared is correct here (the real OTP secret uses CSPRNG
-    /// in EmailOtpService).
-    /// </summary>
-    internal static async Task AntiTimingDelayAsync()
-    {
-#pragma warning disable CA5394, SCS0005
-        var delayMs = Random.Shared.Next(100, 300);
-#pragma warning restore CA5394, SCS0005
-        await Task.Delay(delayMs);
     }
 }

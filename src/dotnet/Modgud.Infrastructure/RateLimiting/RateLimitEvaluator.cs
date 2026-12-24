@@ -24,7 +24,8 @@ public sealed record RateLimitDecision(
 
 /// <summary>
 /// ADR 0019 — evaluates a policy's dimensions against the caller. Roles are fixed:
-/// <c>target</c> and <c>app</c> are the defence (mailbox and mail budget), <c>client</c>
+/// <c>target</c> and <c>app</c> are the defence (mailbox and mail budget; the latter is
+/// charged per mail sent, not per request), <c>client</c>
 /// bounds one integration, <c>source</c> is a coarse anomaly brake sized for NATs.
 /// A trusted forwarder shifts only the source dimensions.
 /// </summary>
@@ -48,6 +49,27 @@ public interface IRateLimitEvaluator
         AuthCallerContext caller,
         AuthRateLimitSettings? settings,
         CancellationToken ct = default);
+
+    /// <summary>The silent <see cref="RateLimitDimension.App"/> budget, charged once per
+    /// proof that is really about to be sent. Silent because a 429 would say that the
+    /// address has an account. Authenticated clients and anonymous callers have separate
+    /// budgets, and so do existing accounts and sign-ups.</summary>
+    Task<bool> AllowProofMailAsync(
+        AuthRateLimitPolicy policy,
+        AuthCallerContext caller,
+        AuthRateLimitSettings? settings,
+        ProofMailKind kind,
+        CancellationToken ct = default);
+}
+
+/// <summary>Whom a proof mail goes to; each kind has its own App budget.</summary>
+public enum ProofMailKind
+{
+    /// <summary>An address that belongs to an account.</summary>
+    Account,
+
+    /// <summary>An address without an account, chosen by whoever sends the request.</summary>
+    SignUp,
 }
 
 public sealed class RateLimitEvaluator(
@@ -56,7 +78,7 @@ public sealed class RateLimitEvaluator(
     TimeProvider? clock = null) : IRateLimitEvaluator
 {
     private static readonly RateLimitDimension[] LoudOrder =
-        [RateLimitDimension.Source, RateLimitDimension.Target, RateLimitDimension.Client, RateLimitDimension.App];
+        [RateLimitDimension.Source, RateLimitDimension.Target, RateLimitDimension.Client];
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
@@ -101,26 +123,47 @@ public sealed class RateLimitEvaluator(
         return RateLimitDecision.Allowed(policy, logOnly);
     }
 
-    public async Task<bool> AllowRegistrationEntryAsync(
+    public Task<bool> AllowRegistrationEntryAsync(
         AuthRateLimitPolicy policy,
         AuthCallerContext caller,
         AuthRateLimitSettings? settings,
+        CancellationToken ct = default) =>
+        AllowSilentlyAsync(policy, RateLimitDimension.SourceRegistration, caller, settings,
+            KeyFor(policy, RateLimitDimension.SourceRegistration, caller, null, null), ct);
+
+    public Task<bool> AllowProofMailAsync(
+        AuthRateLimitPolicy policy,
+        AuthCallerContext caller,
+        AuthRateLimitSettings? settings,
+        ProofMailKind kind,
         CancellationToken ct = default)
     {
-        var rule = AuthRateLimitSettings.Effective(settings, policy, RateLimitDimension.SourceRegistration);
-        if (rule is null || !rule.Enabled || caller.SourceAllowlisted) return true;
+        var key = KeyFor(policy, RateLimitDimension.App, caller, null, null);
+        if (kind == ProofMailKind.SignUp) key += "|sign-up";
+        return AllowSilentlyAsync(policy, RateLimitDimension.App, caller, settings, key, ct);
+    }
 
-        var key = KeyFor(policy, RateLimitDimension.SourceRegistration, caller, null, null);
-        if (key is null) return true;
+    /// <summary>Charges a dimension whose rejection must stay invisible to the caller.</summary>
+    private async Task<bool> AllowSilentlyAsync(
+        AuthRateLimitPolicy policy,
+        RateLimitDimension dimension,
+        AuthCallerContext caller,
+        AuthRateLimitSettings? settings,
+        string? key,
+        CancellationToken ct)
+    {
+        var rule = AuthRateLimitSettings.Effective(settings, policy, dimension);
+        if (rule is null || !rule.Enabled || key is null) return true;
 
         var hit = await store.HitAsync(new RateLimitScope(caller.RealmSlug), key, rule, _clock.GetUtcNow(), ct);
         if (hit.Allowed) return true;
 
         var logOnly = AuthRateLimitSettings.EffectiveMode(settings) == RateLimitEnforcementMode.LogOnly;
-        RateLimitMetrics.Rejected(policy, RateLimitDimension.SourceRegistration, logOnly);
+        RateLimitMetrics.Rejected(policy, dimension, logOnly);
         logger.LogWarning(
-            "Rate limit{Mode}: {Policy}/source-registration — address spraying from one source (realm={Realm})",
-            logOnly ? " (log-only)" : "", AuthRateLimitDefaults.PolicyName(policy), caller.RealmSlug ?? "-");
+            "Rate limit{Mode}: {Policy}/{Dimension} exhausted, the proof is not sent (realm={Realm})",
+            logOnly ? " (log-only, sent anyway)" : "", AuthRateLimitDefaults.PolicyName(policy),
+            DimensionName(dimension), caller.RealmSlug ?? "-");
         return logOnly;
     }
 
@@ -134,8 +177,10 @@ public sealed class RateLimitEvaluator(
             RateLimitDimension.Source or RateLimitDimension.SourceRegistration =>
                 caller.SourceAllowlisted ? null : caller.SourceKey,
             RateLimitDimension.Target => string.IsNullOrWhiteSpace(target) ? null : target.Trim().ToUpperInvariant(),
-            RateLimitDimension.Client => caller.ClientId ?? (string.IsNullOrWhiteSpace(clientKey) ? null : clientKey.Trim()),
-            RateLimitDimension.App => caller.ApplicationId?.ToString("N") ?? "realm",
+            // A claimed client id is public knowledge, so it only counts together with the source.
+            RateLimitDimension.Client => caller.ClientId
+                ?? (string.IsNullOrWhiteSpace(clientKey) ? null : $"{clientKey.Trim()}|{caller.SourceKey}"),
+            RateLimitDimension.App => (caller.ApplicationId?.ToString("N") ?? "realm") + (caller.ClientId is null ? "|anonymous" : ""),
             _ => null,
         };
         return value is null ? null : $"{name}|{DimensionName(dimension)}|{realm}|{value}";

@@ -71,6 +71,7 @@ public class TestAccountTests : IntegrationTestBase
         mail.Clear();
         var request = await Factory.CreateClient().PostAsJsonAsync("/api/account/native/otp/request", new { Email = TestAccountEmail }, Ct);
         Assert.Equal(HttpStatusCode.OK, request.StatusCode);
+        await WaitForQueuedMailsAsync();
         Assert.Null(mail.GetLastEmailTo(TestAccountEmail));
 
         var token = await NativeOtpAsync(FixedCode);
@@ -96,6 +97,7 @@ public class TestAccountTests : IntegrationTestBase
         var mail = Factory.Services.GetRequiredService<InMemoryEmailService>();
         mail.Clear();
         await Factory.CreateClient().PostAsJsonAsync("/api/account/native/otp/request", new { Email = "test@test.com" }, Ct);
+        await WaitForQueuedMailsAsync();
         var code = System.Text.RegularExpressions.Regex.Match(mail.GetLastEmailTo("test@test.com")!.HtmlBody, @"\b(\d{6})\b").Groups[1].Value;
 
         var token = await PostTokenAsync(new Dictionary<string, string>
@@ -215,6 +217,7 @@ public class TestAccountTests : IntegrationTestBase
         var mail = Factory.Services.GetRequiredService<InMemoryEmailService>();
         mail.Clear();
         await Factory.CreateClient().PostAsJsonAsync("/api/account/native/otp/request", new { Email = TestAccountEmail }, Ct);
+        await WaitForQueuedMailsAsync();
         var sent = mail.GetLastEmailTo(TestAccountEmail);
         Assert.NotNull(sent);
         var code = System.Text.RegularExpressions.Regex.Match(sent!.HtmlBody, @"\b(\d{6})\b").Groups[1].Value;

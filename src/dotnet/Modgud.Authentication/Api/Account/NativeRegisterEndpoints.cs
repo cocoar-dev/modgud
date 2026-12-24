@@ -57,6 +57,7 @@ public static class NativeRegisterEndpoints
             CancellationToken ct) =>
         {
             const string genericMessage = "If registration is available, you will receive a verification code.";
+            var responseTime = UniformResponseTime.Start();
 
             // Host-time resolution: the begin request carries no client_id, so the
             // App (if any) comes from the request Host (an Application subdomain).
@@ -99,7 +100,7 @@ public static class NativeRegisterEndpoints
             if (eligible && !string.IsNullOrWhiteSpace(request.Email))
             {
                 // Anti-enumeration: every branch is silent (results discarded) so
-                // the uniform response + jitter below is the only observable.
+                // the uniform response below is the only observable.
                 // AREG-09 — a name field that is Off is never captured.
                 var fields = settings.RegistrationFields ?? RegistrationFieldsSettings.Defaults;
                 await IssueRegistrationOtpAsync(
@@ -109,9 +110,7 @@ public static class NativeRegisterEndpoints
                     session, emailOtpService, registrationPipeline, httpContext.GetApplicationId(), ct);
             }
 
-            // Same jitter on every branch (incl. the success path, which did real
-            // work) so response time carries no signal about whether the email exists.
-            await AntiTimingDelayAsync();
+            await responseTime.HoldAsync();
             return Results.Ok(new { Message = genericMessage });
         })
         .WithTags("Native Auth")
@@ -125,7 +124,7 @@ public static class NativeRegisterEndpoints
 
     /// <summary>
     /// Explicit-registration routing (ADR-0011). All outcomes are silent so the
-    /// caller's uniform response + jitter is the only observable.
+    /// caller's uniform response is the only observable.
     /// <list type="bullet">
     ///   <item>Unknown email → enter the registration pipeline (ADR 0018: pending
     ///   record + code; NO user until the code is proved).</item>
@@ -170,18 +169,5 @@ public static class NativeRegisterEndpoints
         // unconfirmed account must verify via the web link — neither is served here.
         if (!user.EmailConfirmed && string.IsNullOrEmpty(user.PasswordHash))
             _ = await emailOtpService.RequestNativeRegistrationOtpAsync(user.Id, ct);
-    }
-
-    /// <summary>
-    /// Random delay (100-300ms) to mask whether an email exists. Non-security
-    /// jitter — Random.Shared is correct here (the real OTP secret uses CSPRNG
-    /// in EmailOtpService). Mirrors <see cref="NativeOtpEndpoints"/>.
-    /// </summary>
-    private static async Task AntiTimingDelayAsync()
-    {
-#pragma warning disable CA5394, SCS0005
-        var delayMs = Random.Shared.Next(100, 300);
-#pragma warning restore CA5394, SCS0005
-        await Task.Delay(delayMs);
     }
 }

@@ -11,6 +11,7 @@ using Modgud.Authentication.Sessions;
 using Modgud.Infrastructure.Audit;
 using Modgud.Infrastructure.Email;
 using Modgud.Infrastructure.Observability;
+using Modgud.Infrastructure.RateLimiting;
 using Modgud.Infrastructure.Realms;
 using Modgud.Authentication.RateLimiting;
 using Modgud.Domain.Realms;
@@ -38,7 +39,8 @@ public static class MagicLinkEndpoints
         group.MapPost("request", async (
             MagicLinkRequestDto request,
             IDocumentSession session,
-            IEmailService emailService,
+            IMailDispatchQueue mailQueue,
+            IProofMailBudget mailBudget,
             Modgud.Authentication.Applications.IEmailBrandingResolver emailBranding,
             Modgud.Authentication.Applications.IApplicationSettingsResolver applicationSettings,
             IMagicLinkConfiguration config,
@@ -49,6 +51,7 @@ public static class MagicLinkEndpoints
             CancellationToken ct) =>
         {
             const string genericMessage = "If your email is registered, you will receive a login link.";
+            var responseTime = UniformResponseTime.Start();
 
             // Check both platform config AND in-app settings
             // The App this sign-in is for (Host, client, or the resource of an MCP sign-in):
@@ -58,13 +61,13 @@ public static class MagicLinkEndpoints
             if (!config.Enabled || !appSettings.MagicLinkSelfService
                 || experience.LoginExperience?.MagicLinkEnabled == false)
             {
-                await AntiTimingDelayAsync();
+                await responseTime.HoldAsync();
                 return Results.Ok(new { Message = genericMessage });
             }
 
             if (string.IsNullOrWhiteSpace(request.Email))
             {
-                await AntiTimingDelayAsync();
+                await responseTime.HoldAsync();
                 return Results.Ok(new { Message = genericMessage });
             }
 
@@ -72,7 +75,7 @@ public static class MagicLinkEndpoints
             var realm = await context.ResolveCurrentRealmAsync(realmSvc, ct);
             if (realm is null)
             {
-                await AntiTimingDelayAsync();
+                await responseTime.HoldAsync();
                 return Results.Ok(new { Message = genericMessage });
             }
 
@@ -81,8 +84,7 @@ public static class MagicLinkEndpoints
 
             if (user is null || !user.IsActive)
             {
-                // Anti-timing: simulate work so response time matches the happy path
-                await AntiTimingDelayAsync();
+                await responseTime.HoldAsync();
                 return Results.Ok(new { Message = genericMessage });
             }
 
@@ -94,7 +96,7 @@ public static class MagicLinkEndpoints
             // themselves. Consuming any magic-link auto-confirms downstream.
             if (!user.EmailConfirmed)
             {
-                await AntiTimingDelayAsync();
+                await responseTime.HoldAsync();
                 return Results.Ok(new { Message = genericMessage });
             }
 
@@ -113,9 +115,13 @@ public static class MagicLinkEndpoints
 
             if (recentChallenge is not null)
             {
-                // Same jitter as every other branch — a rate-limited (hence known)
-                // address must not return measurably faster than a fresh request.
-                await AntiTimingDelayAsync();
+                await responseTime.HoldAsync();
+                return Results.Ok(new { Message = genericMessage });
+            }
+
+            if (!await mailBudget.AllowAsync(ProofMailKind.Account, ct))
+            {
+                await responseTime.HoldAsync();
                 return Results.Ok(new { Message = genericMessage });
             }
 
@@ -150,7 +156,7 @@ public static class MagicLinkEndpoints
             if (Api.LoginRedirectGuard.IsSameOriginPath(request.ReturnUrl) && request.ReturnUrl != "/")
                 magicUrl += $"&redirect={Uri.EscapeDataString(request.ReturnUrl!)}";
 
-            await emailService.SendTemplatedEmailAsync(
+            mailQueue.Enqueue(
                 user.Email!,
                 EmailTemplate.MagicLink,
                 await emailBranding.ApplyAsync(new Dictionary<string, string>
@@ -158,14 +164,9 @@ public static class MagicLinkEndpoints
                     ["DisplayName"] = user.Firstname ?? user.UserName ?? "",
                     ["ActionUrl"] = magicUrl,
                     ["ExpirationMinutes"] = config.ExpirationMinutes.ToString(),
-                }, applicationId: applicationId, ct: ct), ct);
+                }, applicationId: applicationId, ct: ct));
 
-            // Anti-timing: the success path does real work (DB writes + email send)
-            // but used to skip the jitter every failure branch applies — so a
-            // registered, confirmed, active address returned on a different timing
-            // profile than an unknown one, leaking which emails exist. Apply the
-            // same jitter here so the timing carries no enumeration signal.
-            await AntiTimingDelayAsync();
+            await responseTime.HoldAsync();
 
             return Results.Ok(new { Message = genericMessage });
         })
@@ -346,24 +347,5 @@ public static class MagicLinkEndpoints
         .WithName("MagicLink_Login");
 
         return application;
-    }
-
-    /// <summary>
-    /// Random delay (100-300ms) to prevent timing side-channel attacks
-    /// that could reveal whether an email address exists in the system.
-    /// </summary>
-    private static async Task AntiTimingDelayAsync()
-    {
-        // CA5394 / SCS0005: Random.Shared is correct here — this is a
-        // non-security jitter to obscure timing channels, not a token
-        // generator. Real security tokens in this slice (magic-link,
-        // email-verification, OTP, invite, recovery) all use
-        // RandomNumberGenerator.GetBytes(). Crypto RNG would be needlessly
-        // expensive for sub-millisecond delay generation that has no
-        // secrecy requirement.
-#pragma warning disable CA5394, SCS0005
-        var delayMs = Random.Shared.Next(100, 300);
-#pragma warning restore CA5394, SCS0005
-        await Task.Delay(delayMs);
     }
 }

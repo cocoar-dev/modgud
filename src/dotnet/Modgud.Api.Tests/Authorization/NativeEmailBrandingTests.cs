@@ -57,6 +57,7 @@ public class NativeEmailBrandingTests : IntegrationTestBase
         var result = await otp.RequestNativeOtpAsync(DefaultUser!.Id, ct);
         Assert.False(result.IsError, "RequestNativeOtpAsync should issue a code for the confirmed DefaultUser");
 
+        await WaitForQueuedMailsAsync();
         var msg = emailService.GetLastEmailTo(Email);
         Assert.NotNull(msg);
         // The App's branding product name flowed into the email ({{AppName}}, which
@@ -100,6 +101,7 @@ public class NativeEmailBrandingTests : IntegrationTestBase
             .RequestNativeOtpAsync(DefaultUser!.Id, ct);
         Assert.False(result.IsError);
 
+        await WaitForQueuedMailsAsync();
         var msg = emailService.GetLastEmailTo(Email);
         Assert.NotNull(msg);
         Assert.Equal("hello@acmelist.test", msg!.FromAddress);

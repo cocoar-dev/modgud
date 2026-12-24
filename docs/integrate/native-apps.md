@@ -135,8 +135,8 @@ identifying the person survives an unredeemed code, and a stranger typing
 your address can never occupy it — your own request replaces theirs.
 :::
 
-The endpoint behaves identically on the wire (same uniform response, same
-anti-enumeration jitter — "code sent" leaks nothing about existence,
+The endpoint behaves identically on the wire (same uniform response
+after the same time — "code sent" leaks nothing about existence,
 because under `JitOnOtp` an unknown email gets a code too). What changes is
 governed entirely by the App's posture:
 
@@ -188,8 +188,7 @@ login. On registration they are persisted on the new account.
 
 When an App's posture is `ExplicitEndpoint`, sign-up is a separate call (so
 the app can gate it behind its own ToS / profile UI) while sign-in stays
-strict. Same uniform response, anti-enumeration jitter and rate limits (per
-source, target, client and app) as the OTP request:
+strict. Same uniform response, response time and rate limits as the OTP request:
 
 ```http
 POST /api/account/native/register
@@ -433,7 +432,7 @@ The forwarded address is used for the **source** dimensions only; per-mailbox, p
 | Second factor must first be set up | `interaction_required` |
 | `urn:cocoar:otp` while the target App's e-mail code is off | `unsupported_grant_type` |
 | Refresh after the App now requires a stronger sign-in than the refresh token proved | `invalid_grant` ("The application now requires a stronger sign-in") |
-| Rate limit hit (any auth endpoint) | `429 Too Many Requests` with `Retry-After` and `{ "error": "rate_limited", "policy", "dimension", "retryAfterSeconds" }` — honour `Retry-After`, never retry automatically. Limits are per mailbox, per App, per client and per source, realm-configurable under [Realm Settings → Rate Limits](../admin/realm-settings#rate-limits); see [Rate limits](../platform/rate-limits). |
+| Rate limit hit (any auth endpoint) | `429 Too Many Requests` with `Retry-After` and `{ "error": "rate_limited", "policy", "dimension", "retryAfterSeconds" }` — honour `Retry-After`, never retry automatically. Limits are per mailbox, per client (a public client: per client and source) and per source, realm-configurable under [Realm Settings → Rate Limits](../admin/realm-settings#rate-limits); see [Rate limits](../platform/rate-limits). |
 | Passkey begin while realm has no primary domain | `503` (admin must set the realm/client RP-ID) |
 | Passkey list / delete without a valid Bearer token | `401 Unauthorized` |
 | Passkey delete of an unknown id **or** one owned by another user | `404 Not Found` — never `403`, so it is not a cross-user existence oracle |
