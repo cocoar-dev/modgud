@@ -619,6 +619,8 @@ try
         Modgud.Authentication.RateLimiting.AuthCallerContextFactory>();
     builder.Services.AddScoped<Modgud.Authentication.RateLimiting.IRegistrationThrottle,
         Modgud.Authentication.RateLimiting.RegistrationThrottle>();
+    builder.Services.AddScoped<Modgud.Authentication.RateLimiting.IProofMailBudget,
+        Modgud.Authentication.RateLimiting.ProofMailBudget>();
     // ADR 0020 — device-aware login throttling.
     builder.Services.AddScoped<Modgud.Authentication.Devices.IDeviceTrust,
         Modgud.Authentication.Devices.DeviceTrust>();
@@ -871,6 +873,10 @@ try
         // InMemoryEmailService stays as a class for in-process integration
         // tests (ModgudWebApplicationFactory wires it via DI override).
         builder.Services.AddSingleton<IEmailService>(emailService);
+        // Mails of endpoints that must not reveal, by answering later, that they send one.
+        builder.Services.AddSingleton<MailDispatchQueue>();
+        builder.Services.AddSingleton<IMailDispatchQueue>(sp => sp.GetRequiredService<MailDispatchQueue>());
+        builder.Services.AddHostedService<MailDispatcher>();
     
     builder.Services.AddScoped<IEmailOtpService, EmailOtpService>();
     builder.Services.AddScoped<Modgud.Authentication.TestAccounts.ITestAccountService, Modgud.Authentication.TestAccounts.TestAccountService>();
@@ -1294,6 +1300,8 @@ try
         // after the "Auth:" sink was retired: it is how operational logs carry their
         // realm tag for Console/File and for the OTLP log export (Phase 4) below.
         logConfig.Enrich.With(new Modgud.Authentication.AuthLog.RealmLogEnricher());
+        // For every sink: no addresses, codes or links in OpenIddict's request/response dumps.
+        logConfig.Enrich.With(new Modgud.Authentication.AuthLog.OpenIddictPayloadRedactor());
 
         // Console + File
         logConfig.WriteTo.Console(theme: AnsiConsoleTheme.Code);

@@ -590,6 +590,7 @@ public partial class SignInScenarioTests : IntegrationTestBase
         var result = await scope.ServiceProvider.GetRequiredService<Modgud.Authentication.Identity.IEmailOtpService>()
             .RequestNativeOtpAsync(userId, Ct);
         Assert.False(result.IsError, "RequestNativeOtpAsync failed to issue a challenge");
+        await WaitForQueuedMailsAsync();
         var email = Mail.GetLastEmailTo(address);
         Assert.NotNull(email);
         return System.Text.RegularExpressions.Regex.Match(email!.HtmlBody, @"\b(\d{6})\b").Groups[1].Value;

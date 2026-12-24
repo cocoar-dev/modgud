@@ -228,13 +228,15 @@ The ceilings shown throughout this page (e.g. bootstrap's 10-per-15-minutes) are
 
 ## Rate limiting (429)
 
-Every public auth endpoint is limited per mailbox, per App, per client and per source (see [Rate limits](../platform/rate-limits)). A rejection is always:
+Every public auth endpoint is limited per mailbox, per client and per source (see [Rate limits](../platform/rate-limits)). A rejection is always:
 
 ```http
 HTTP/1.1 429 Too Many Requests
 Retry-After: <seconds>
 
-{ "error": "rate_limited", "policy": "<policy>", "dimension": "source|target|client|app", "retryAfterSeconds": <seconds> }
+{ "error": "rate_limited", "policy": "<policy>", "dimension": "source|target|client", "retryAfterSeconds": <seconds> }
 ```
+
+The mail budget of an App and the sign-ups per source are limited too, but silently: the response does not change and nothing is sent.
 
 Backends calling on behalf of browsers authenticate as a confidential client with `cap:trusted-forwarder` and send the user's address in `Modgud-Forwarded-For`; see [Trusted forwarders](../platform/rate-limits#trusted-forwarders).

@@ -1,6 +1,6 @@
 # Caller context and multi-dimensional rate limiting for public auth endpoints
 
-**Status:** Accepted — shipped 2026-09-04 (PR #217) · **Decided:** 2026-09-03
+**Status:** Accepted — shipped 2026-09-04 (PR #217), amended 2026-12-23 · **Decided:** 2026-09-03
 
 ## Status
 
@@ -57,8 +57,8 @@ A policy (`AuthRateLimitPolicy`: `native-otp`, `self-registration`, `magic-link`
 | Dimension | Key | Role | Enforcement |
 |---|---|---|---|
 | `target` | normalized email / username | **the defence** — protects the mailbox regardless of source; NAT-neutral because it counts per person | loud: 429 |
-| `app` | application (or realm) | **the cost brake** — global mail budget, bounds damage under any novel attack | loud: 429 |
-| `client` | client id (authenticated, or the claimed `client_id` at the token endpoint) | bounds any single integration, including a forwarder | loud: 429 |
+| `app` | application (or realm), separately for authenticated clients and anonymous callers and for accounts and sign-ups; counted per proof sent | **the cost brake** — mail budget, bounds damage under any novel attack | **silent**: uniform response, no send |
+| `client` | client id once authenticated; the claimed `client_id` + `SourceKey` at the token endpoint | bounds any single integration, including a forwarder | loud: 429 |
 | `source` | `SourceKey` | **coarse anomaly brake** — sized for NATs, never the primary protection | loud: 429 |
 | `source-registration` | `SourceKey`, counted only when the request *enters the registration pipeline* (unknown address) | **the spam signal** — many unknown addresses from one origin | **silent**: uniform response, no send |
 
@@ -88,7 +88,7 @@ Worked example (pinned by a unit test): 1000 distinct known mailboxes from one s
 
 **Configuration**: `AuthRateLimitSettings` per realm (`Policies` keyed by policy name → `PolicyLimits` per dimension, `SourceAllowlist`, `Mode`), sparse App override merged in `EffectiveSettings` (`AuthRateLimitSettings.Merge`), merge-patch v2 DTOs (`UpdateAuthRateLimitsDto`: absent = unchanged, explicit null = back to default; legacy single-rule fields still accepted for old manifests), read DTO with effective values, shipped `Defaults` and the stored `Overrides` (the manifest export shape). DCR's per-IP / per-realm limits moved onto the same store (`IDcrRateLimiter` → `StoreBackedDcrRateLimiter`); the in-memory `RegistrationRateLimiter` and `DcrRateLimiter` are gone, as is the ASP.NET `AddRateLimiter` wiring.
 
-**Response** for loud dimensions: HTTP 429, `Retry-After` in seconds, body `{ "error": "rate_limited", "policy": "<policy>", "dimension": "source|target|client|app", "retryAfterSeconds": n }`. Uniform for every policy (`RateLimitedResponse`). The silent dimension never changes the response.
+**Response** for loud dimensions: HTTP 429, `Retry-After` in seconds, body `{ "error": "rate_limited", "policy": "<policy>", "dimension": "source|target|client", "retryAfterSeconds": n }`. Uniform for every policy (`RateLimitedResponse`). The silent dimensions (`source-registration`, `app`) never change the response.
 
 **Observability**: counter `modgud.auth.rate_limit.rejections{policy, dimension, mode}`; never the bucket value.
 
@@ -101,7 +101,7 @@ Worked example (pinned by a unit test): 1000 distinct known mailboxes from one s
 ## Architecture & delivery (as built)
 
 - `Modgud.Infrastructure/RateLimiting/` — `AuthCallerContext`, `IRateLimitStore` + `PostgresRateLimitStore` + `InMemoryRateLimitStore` + `MartenRateLimitConnectionSource`, `RateLimitEvaluator` (+ `RateLimitMath`, `RateLimitMetrics`), `StoreBackedDcrRateLimiter`.
-- `Modgud.Authentication/RateLimiting/` — `AuthCallerContextFactory`, `AuthRateLimitEndpointFilter` + `.RequireAuthRateLimit(policy, target: …, client: …)` (replaces every `RequireRateLimiting`), `RegistrationThrottle`.
+- `Modgud.Authentication/RateLimiting/` — `AuthCallerContextFactory`, `AuthRateLimitEndpointFilter` + `.RequireAuthRateLimit(policy, target: …, client: …)` (replaces every `RequireRateLimiting`), `RegistrationThrottle`, `ProofMailBudget`.
 - `Modgud.Api/Middleware/AuthCallerContextMiddleware.cs`; `Modgud.Domain/Realms/AuthRateLimitSettings.cs` (policies, dimensions, rules, defaults, merge); `OAuthPermissions.Capabilities`; client DTOs / admin service / manifest carry `Capabilities`.
 - SPA: `AuthRateLimitsEditor.vue` (one editor for realm defaults and App overrides), realm settings page, App settings tab "Rate limits", client Flows tab capability checkbox.
 - Tests: evaluator unit tests (NAT sizing, flood, forwarder shift, allowlist, silent ceiling, log-only, legacy mode, IPv6 /64, math, bucket refill), DCR limiter on the store, integration (429 contract, target across rotating sources, log-only, forwarder gating and separation, client ceiling for a forwarder, allowlist, silent spraying with uniform body, two store instances on one DB agree, settings round-trip and reset, legacy import → log-only, capability admin incl. confidential-only).
@@ -115,6 +115,15 @@ Worked example (pinned by a unit test): 1000 distinct known mailboxes from one s
 - The per-mailbox ceiling ends the "rotate IPs, spam one address" pattern; the silent per-source registration ceiling ends "spray addresses from one origin"; the app ceiling bounds mail cost even under a novel attack or an allowlisted range.
 - Behavioural change for operators: the previous single per-IP number is retired, not migrated; realms with a custom old value run log-only until they choose a mode and can drop the old rules from the settings page.
 - Slight write load on Postgres per public auth request (one upsert per applicable dimension, short-circuit on the first rejection); negligible at realistic auth rates.
+
+## Amendment (2026-12-23): budgets that are shared
+
+A budget shared by several parties must only be charged for what it protects, and by whom it is meant for.
+
+- **`app` is charged per proof sent** (`IProofMailBudget`), where the code or link is issued, instead of per request in the endpoint filter. That is what a mail budget is about. From that point on a 429 would say that something was about to be sent, so the dimension is silent.
+- **Its key separates** authenticated clients from anonymous callers, and existing accounts from sign-ups, whose address the sender chooses. The configured limit applies to each. The upper bound of mail per App is therefore a multiple of the configured value; the cost brake stays an order of magnitude, not an exact cap.
+- **`client` counts a claimed `client_id` per source.** The id of a public client is not a credential. Only an authenticated client has one budget for itself. No separate budget for refresh tokens: with the source in the key, devices no longer depend on each other.
+- **Mails leave through a background queue** (`IMailDispatchQueue`), and the time of the answer is drawn at the start of the request (`UniformResponseTime`). The queue is in memory because codes and links must not be persisted in the clear; the durable follow-up outbox is for mails without a secret.
 
 ## Alternatives considered
 

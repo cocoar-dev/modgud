@@ -12,6 +12,9 @@ public sealed class EmailFaults
 {
     private int _failTimes;
 
+    /// <summary>A mail server that does not answer: every send waits for this task.</summary>
+    public Task? HoldUntil { get; set; }
+
     public EmailTemplate? FailTemplate { get; set; }
 
     public int FailTimes
@@ -35,6 +38,7 @@ public sealed class EmailFaults
     {
         FailTimes = 0;
         FailTemplate = null;
+        HoldUntil = null;
     }
 }
 
@@ -43,8 +47,12 @@ internal sealed class FaultInjectingEmailService(IEmailService inner, EmailFault
     public Task SendEmailAsync(string to, string subject, string htmlBody, CancellationToken ct = default) =>
         inner.SendEmailAsync(to, subject, htmlBody, ct);
 
-    public Task SendTemplatedEmailAsync(string to, EmailTemplate template, Dictionary<string, string> model, CancellationToken ct = default) =>
-        faults.TryConsume(template) ? throw Injected(template) : inner.SendTemplatedEmailAsync(to, template, model, ct);
+    public async Task SendTemplatedEmailAsync(string to, EmailTemplate template, Dictionary<string, string> model, CancellationToken ct = default)
+    {
+        if (faults.HoldUntil is { } held) await held.WaitAsync(ct);
+        if (faults.TryConsume(template)) throw Injected(template);
+        await inner.SendTemplatedEmailAsync(to, template, model, ct);
+    }
 
     public Task SendTemplatedEmailAsync(IReadOnlyList<string> recipients, EmailTemplate template, Dictionary<string, string> model, CancellationToken ct = default) =>
         faults.TryConsume(template) ? throw Injected(template) : inner.SendTemplatedEmailAsync(recipients, template, model, ct);

@@ -369,6 +369,7 @@ public partial class SignInLevelWebFlowTests : IntegrationTestBase
         var otp = scope.ServiceProvider.GetRequiredService<IEmailOtpService>();
         var result = await otp.RequestNativeOtpAsync(userId, TestContext.Current.CancellationToken);
         Assert.False(result.IsError, "RequestNativeOtpAsync failed to issue a challenge");
+        await WaitForQueuedMailsAsync();
         var email = emailService.GetLastEmailTo(address);
         Assert.NotNull(email);
         return OtpCodeRegex().Match(email!.HtmlBody).Groups[1].Value;

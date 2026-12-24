@@ -37,6 +37,7 @@ public partial class AccountLifecycleTests
         using (var browser = await CreateAuthenticatedClientAsync(userName, DefaultPassword))
         using (var sent = await browser.PostAsync("/api/account/email/send-verification", null, ct))
             Assert.True(sent.IsSuccessStatusCode, await sent.Content.ReadAsStringAsync(ct));
+        await WaitForQueuedMailsAsync();
         var mail = Factory.Services.GetRequiredService<InMemoryEmailService>().GetLastEmailTo(addressA);
         Assert.NotNull(mail);
         var token = Uri.UnescapeDataString(Regex.Match(mail!.HtmlBody, @"type=account&(?:amp;)?token=([^""&<\s]+)").Groups[1].Value);

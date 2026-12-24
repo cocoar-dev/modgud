@@ -22,6 +22,7 @@ public partial class MagicLinkTests
         emailService.Clear();
         var anonClient = Factory.CreateDefaultClient(new CookieContainerHandler());
         await anonClient.PostAsJsonAsync("/api/account/magic-link/request", new { Email = "test@test.com" }, ct);
+        await WaitForQueuedMailsAsync();
         var (userId, token) = ExtractMagicLinkParams(emailService.GetLastEmailTo("test@test.com")!.HtmlBody);
 
         using (var scope = Factory.Services.CreateScope())

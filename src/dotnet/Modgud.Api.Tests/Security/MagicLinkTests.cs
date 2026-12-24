@@ -37,6 +37,7 @@ public partial class MagicLinkTests : IntegrationTestBase
         await anonClient.PostAsJsonAsync("/api/account/magic-link/request",
             new { Email = "test@test.com" }, TestContext.Current.CancellationToken);
 
+        await WaitForQueuedMailsAsync();
         var email = emailService.GetLastEmailTo("test@test.com");
         Assert.NotNull(email);
         Assert.Contains("Anmelde-Link", email!.Subject);
@@ -55,6 +56,7 @@ public partial class MagicLinkTests : IntegrationTestBase
             new { Email = "test@test.com" }, TestContext.Current.CancellationToken);
 
         // Step 2: Extract token from email
+        await WaitForQueuedMailsAsync();
         var email = emailService.GetLastEmailTo("test@test.com");
         Assert.NotNull(email);
 
@@ -92,6 +94,7 @@ public partial class MagicLinkTests : IntegrationTestBase
         await anonClient.PostAsJsonAsync("/api/account/magic-link/request",
             new { Email = "test@test.com" }, TestContext.Current.CancellationToken);
 
+        await WaitForQueuedMailsAsync();
         var email = emailService.GetLastEmailTo("test@test.com");
         var (userId, token) = ExtractMagicLinkParams(email!.HtmlBody);
 

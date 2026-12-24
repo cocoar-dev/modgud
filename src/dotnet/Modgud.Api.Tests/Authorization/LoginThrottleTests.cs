@@ -85,6 +85,7 @@ public partial class LoginThrottleTests : IntegrationTestBase
         var stranger = Factory.CreateClient();
         for (var i = 0; i < 5; i++)
             await LoginAsync(stranger, userName, "wrong-" + i);
+        await WaitForQueuedMailsAsync();
 
         var unlock = mail.GetSentEmails().Where(m => m.To == email).Skip(before).ToList();
         var single = Assert.Single(unlock);
