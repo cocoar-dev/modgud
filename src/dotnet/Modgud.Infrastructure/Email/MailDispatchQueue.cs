@@ -37,8 +37,8 @@ public sealed class MailDispatchQueue(ILogger<MailDispatchQueue> logger) : IMail
         if (_channel.Writer.TryWrite(new Item(TenantContext.CurrentOrNull, to, template, model))) return;
 
         MarkDone();
-        logger.LogError("Mail queue is full or shutting down; a {Template} mail was dropped (realm={Realm})",
-            template, TenantContext.CurrentOrNull ?? "-");
+        logger.LogError("Mail queue is full or shutting down; a mail was dropped (realm={Realm})",
+            TenantContext.CurrentOrNull ?? "-");
     }
 
     internal void MarkDone() => Interlocked.Decrement(ref _pending);
