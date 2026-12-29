@@ -223,14 +223,6 @@ export function createAuthPageConfig(
     // Mirrors the ceiling the backend validator enforces, so an author is told
     // in the editor rather than at publish time.
     documentLimits: { maxNodes: 500, maxDepth: 30 },
-    // Replaces the removed preview fixtures: the host owns the sizes, and
-    // every auth surface is checked at Modgud's narrow mobile viewport too.
-    previewViewports: [
-      { id: 'phone', label: 'Phone · 390', width: 390, height: 844 },
-      { id: 'tablet', label: 'Tablet · 768', width: 768, height: 1024 },
-      { id: 'desktop', label: 'Desktop · 1280', width: 1280, height: 800 },
-      { id: 'fluid', label: 'Fluid' },
-    ],
     assetResolver: (id: string) => `/api/assets/${encodeURIComponent(id)}`,
     pickAsset,
     visualMarkup: createAuthVisualMarkupConfig(pageTheme ?? null),
