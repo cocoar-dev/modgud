@@ -220,6 +220,123 @@ public class PageDocumentValidatorTests
         Assert.Contains("schemaVersion", error, StringComparison.Ordinal);
     }
 
+    // ── Values set in the Page Builder's properties panel (5.0 on) live in Element Code ──
+
+    /// <summary>Element Code as <c>setElementQuickProperty</c> of the package writes it, one
+    /// line per panel value.</summary>
+    private static string PanelCode(params string[] panelLines) => string.Join('\n',
+    [
+        "defineElement({ // @locked",
+        "  compute(element, page) { // @locked",
+        "    // Properties Panel values // @locked @quick:start",
+        .. panelLines,
+        "    // Custom code (overrides values above) // @locked @quick:end @slot:compute",
+        "  }, // @locked",
+        "}) // @locked",
+    ]);
+
+    private const string PanelProviders =
+        "    element.props.contextPath = \"auth.externalProviders\"; // @locked @quick:props.contextPath @value:%22auth.externalProviders%22";
+    private const string PanelProviderAction =
+        "    element.props.action = \"auth:external-provider\"; // @locked @quick:props.action @value:%22auth%3Aexternal-provider%22";
+
+    private static string PageWith(string type, string? props, string? elementCode) =>
+        System.Text.Json.JsonSerializer.Serialize(new
+        {
+            id = "p",
+            type = "page",
+            schemaVersion = 6,
+            children = new[]
+            {
+                new Dictionary<string, object?>
+                {
+                    ["id"] = "x",
+                    ["type"] = type,
+                    ["props"] = System.Text.Json.JsonDocument.Parse(props ?? "{}").RootElement,
+                    ["elementCode"] = elementCode ?? "",
+                },
+            },
+        });
+
+    [Fact]
+    public void Login_AcceptsARepeaterWhoseSourceWasPickedInThePanel()
+    {
+        var schema = PageWith("repeat", """{"contextPath":""}""", PanelCode(PanelProviders));
+
+        Assert.True(PageDocumentValidator.Validate("login", schema, out var error), error);
+    }
+
+    [Theory]
+    [InlineData("login", """{"contextPath":""}""", null)]
+    [InlineData("login", """{"contextPath":"auth.externalProviders"}""",
+        "    element.props.contextPath = \"auth.secrets\"; // @locked @quick:props.contextPath @value:%22auth.secrets%22")]
+    [InlineData("consent", """{"contextPath":"consent.requestedScopes"}""", PanelProviders)]
+    [InlineData("logout", """{"contextPath":""}""", PanelProviders)]
+    public void TheEffectiveRepeatSourceMustBeAllowed(string slug, string props, string? panelLine)
+    {
+        var schema = PageWith("repeat", props, panelLine is null ? null : PanelCode(panelLine));
+
+        Assert.False(PageDocumentValidator.Validate(slug, schema, out var error));
+        Assert.Contains("repeat source", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void APanelMaxItemsIsBounded()
+    {
+        var schema = PageWith("repeat", null, PanelCode(PanelProviders,
+            "    element.props.maxItems = 5000; // @locked @quick:props.maxItems @value:5000"));
+
+        Assert.False(PageDocumentValidator.Validate("login", schema, out var error));
+        Assert.Contains("maxItems", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnActionPickedInThePanelIsChecked()
+    {
+        Assert.True(PageDocumentValidator.Validate(
+            "login", PageWith("button", null, PanelCode(PanelProviderAction)), out var accepted), accepted);
+
+        // The panel's value replaces the one in props, so the allowed one there does not help.
+        Assert.False(PageDocumentValidator.Validate("login", PageWith("button", """{"action":"auth:login"}""", PanelCode(
+            "    element.props.action = \"auth:consent-allow\"; // @locked @quick:props.action @value:%22auth%3Aconsent-allow%22")),
+            out var refused));
+        Assert.Contains("auth:consent-allow", refused, StringComparison.Ordinal);
+    }
+
+    /// <summary>Each line reads the same as in the package's <c>readElementQuickProperties</c>.</summary>
+    [Theory]
+    [InlineData("x // @locked @quick:props.contextPath @value:%7Bbroken")]                          // no JSON
+    [InlineData("x // @locked @quick:props.contextPath @value:%22auth.externalProviders%ZZ%22")]    // broken escape
+    [InlineData("x // @locked @quick:props.contextPath @value:%22%FF%22")]                          // no UTF-8
+    [InlineData("x // @locked @quick:props.contextPath.x @value:%22auth.externalProviders%22")]     // not a panel path
+    [InlineData("x // @quick:props.contextPath @value:%22auth.externalProviders%22")]               // not locked
+    [InlineData("x // @locked @quick:props.contextPath @value:%22auth.externalProviders%22 more")]  // not at the end
+    // A text set in the panel that looks like the marker is text; the marker is at the end.
+    [InlineData("element.props.text = \"// @locked @quick:props.contextPath @value:%22auth.externalProviders%22 !\"; // @locked @quick:props.text @value:%22x%22")]
+    public void ALineThePageBuilderIgnoresIsIgnored(string line)
+    {
+        Assert.True(PageDocumentValidator.Validate("login",
+            PageWith("repeat", """{"contextPath":"auth.externalProviders"}""", PanelCode(line)), out var error), error);
+        Assert.False(PageDocumentValidator.Validate("login", PageWith("repeat", null, PanelCode(line)), out _));
+    }
+
+    [Theory]
+    [InlineData("x // @locked @quick:props%2EcontextPath @value:%22auth.externalProviders%22")]     // encoded path
+    [InlineData("x // @locked @quick:props.contextPath @value:1\r\ny // @locked @quick:props.contextPath @value:%22auth.externalProviders%22\r")]  // the last one wins, CRLF
+    public void ALineThePageBuilderReadsIsRead(string line) =>
+        Assert.True(PageDocumentValidator.Validate("login", PageWith("repeat", null, PanelCode(line)), out var error), error);
+
+    [Theory]
+    [InlineData("stateCode")]
+    [InlineData("rootCode")]
+    public void OversizedPageCodeIsRefused(string property)
+    {
+        var schema = $$"""{"id":"p","type":"page","schemaVersion":6,"{{property}}":"{{new string('x', 64 * 1024 + 1)}}","children":[]}""";
+
+        Assert.False(PageDocumentValidator.Validate("login", schema, out var error));
+        Assert.Contains(property, error, StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// B10-PA02 — the templates the page builder ships (login now including the e-mail code
     /// steps) must pass the same validator that gates publishing, or a page created from them

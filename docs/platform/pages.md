@@ -37,7 +37,7 @@ The page-builder is **headless** — you choose elements from a palette and arra
 - **Static content**: heading, paragraph, note, Application-brand header
 - **Inputs**: text, password, checkbox — bound only to the slot's declared fields
 - **Interactive**: button/link with an allowlisted action, image from the asset library
-- **Login only**: a live external-login-provider block
+- **Repeat**: one copy of its content per external login provider (login) or requested scope (consent); it needs its data source before the page can be published
 
 Each slot defines its own list of **available actions**. Login supports credentials, passkey, magic-link, forgot-password, and register; forgot-password supports submit/back; logout supports back-to-login. The runtime only provides handlers for that fixed list. MFA choice, TOTP/email OTP, and secure-setup screens intentionally remain fixed UI: a schema cannot weaken or skip those transitions.
 
@@ -84,7 +84,7 @@ The runtime always serves the **published** revision, never the draft. Variants 
 
 **Rollback** re-publishes an earlier revision as a *new* revision, recording which revision it came from. History is never rewritten, so the audit trail of what was live and when stays intact. Each variant keeps its **last 100 revisions**; older ones are pruned.
 
-Validation happens at the publish boundary, not at save time. A structurally invalid document can be saved as a draft, but publishing or activating it returns `400` with the reason — for example `Root node must be an object with type 'page'`.
+Validation happens at the publish boundary, not at save time. A structurally invalid document can be saved as a draft, but publishing or activating it returns `400` with the reason — for example `Root node must be an object with type 'page'`. The action and data source of an element are checked wherever they are stored: in the document, or in the element code the properties panel writes.
 
 ## Storage
 
@@ -116,4 +116,4 @@ Slug charset: `a-z0-9-`, length 1–32. Anything else is a 400.
 
 **The page-builder schema describes UI, never security policy.** MFA enforcement, password policy, account-lockout, login-provider allowlist, rate limits, captcha — all of those live server-side in `RealmSettings` and `AppSettings`, completely independent of the schema. A customised login and the hardcoded default login enforce identical security; only the visual layout differs.
 
-Stored JSON is normalized to the current v2 schema before rendering. Unknown or disallowed elements are skipped, action IDs are matched against host-owned handlers, and invalid/unavailable schemas fall back to the fixed screen. Safe mode is therefore a UX recovery path, not a security bypass — the same backend policies apply whichever rendering path the page takes.
+Stored JSON is normalized to the current schema version before rendering. Unknown or disallowed elements are skipped, action IDs are matched against host-owned handlers, and invalid/unavailable schemas fall back to the fixed screen. Safe mode is therefore a UX recovery path, not a security bypass — the same backend policies apply whichever rendering path the page takes.
