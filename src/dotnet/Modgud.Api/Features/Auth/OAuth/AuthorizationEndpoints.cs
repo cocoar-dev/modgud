@@ -27,6 +27,7 @@ using Modgud.Domain.OAuth.Common;
 using Modgud.Domain.OAuth.Consent;
 using Modgud.Domain.OAuth.Scopes;
 using Modgud.Domain.Realms;
+using Modgud.Infrastructure.Audit;
 using Modgud.Infrastructure.OpenIddict;
 using Modgud.Infrastructure.OpenIddict.Cimd;
 using Modgud.Infrastructure.OpenIddict.Dpop;
@@ -271,6 +272,33 @@ public static class AuthorizationEndpoints
                 new[] { OpenIddictServerAspNetCoreDefaults.AuthenticationScheme });
         }
 
+        // ADR 0027 — an App can be closed to users who are not assigned to it. Decided
+        // before the second factor: nobody sets one up for an App they may not enter.
+        // Below, the request only counts for the Apps that let the user in.
+        var appAccess = await EvaluateAppAccessAsync(
+            httpContext, user.Id, authResult.Principal, request.ClientId, request.GetScopes(), request.GetResources());
+        if (appAccess.IsDenied)
+        {
+            var returnsToClient = httpContext.Request.Query.ContainsKey(AppAccessReturnMarker);
+            if (!returnsToClient) RecordAppAccessDenied(httpContext, user.Id, request.ClientId, "authorize");
+
+            // The page explains the refusal; leaving it (or prompt=none, which may show
+            // nothing) hands the error to the client.
+            if (returnsToClient || request.HasPromptValue(PromptValues.None))
+                return Results.Forbid(
+                    new AuthenticationProperties(new Dictionary<string, string?>
+                    {
+                        [OpenIddictServerAspNetCoreConstants.Properties.Error] = Errors.AccessDenied,
+                        [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] = AppAccessDeniedDescription,
+                    }),
+                    new[] { OpenIddictServerAspNetCoreDefaults.AuthenticationScheme });
+
+            var deniedUrl = httpContext.Request.PathBase + httpContext.Request.Path + httpContext.Request.QueryString;
+            return Results.Redirect($"/access-denied?redirect={Uri.EscapeDataString(deniedUrl)}");
+        }
+        DropDeniedResources(request, appAccess);
+        var requestedScopes = appAccess.WithoutDeniedScopes(request.GetScopes()).ToImmutableArray();
+
         // ADR 0025 — the session must reach what the target App requires: the
         // client's App, or for a realm-wide client (DCR/CIMD, e.g. an MCP client) the
         // App of the requested resource. Never the Host. Below it, the login page asks
@@ -327,8 +355,9 @@ public static class AuthorizationEndpoints
         // user kept. From here on the grant is about those, not about the
         // request's full list — otherwise unticking one optional scope finds
         // no matching authorization below and loops back to /consent forever.
-        var approvedScopes = await TryRedeemConsentTicketAsync(httpContext, request, user.Id, session);
-        var grantScopes = approvedScopes?.ToImmutableArray() ?? request.GetScopes();
+        var approvedScopes = await TryRedeemConsentTicketAsync(
+            httpContext, request, requestedScopes, user.Id, session);
+        var grantScopes = approvedScopes?.ToImmutableArray() ?? requestedScopes;
 
         var authorizations = await authorizationManager.FindAsync(
             subject: subject,
@@ -355,8 +384,9 @@ public static class AuthorizationEndpoints
         {
             var principal = await CreateClaimsPrincipalAsync(
                 user, request, scopeManager, userManager: userManager,
-                scopeOverrides: approvedScopes,
+                scopeOverrides: grantScopes,
                 cookiePrincipal: authResult.Principal);
+            DropDeniedApps(principal, appAccess);
 
             var authorization = authorizations.LastOrDefault();
             authorization ??= await authorizationManager.CreateAsync(
@@ -401,7 +431,7 @@ public static class AuthorizationEndpoints
             Id = Guid.CreateVersion7(),
             Subject = user.Id,
             ClientId = request.ClientId!,
-            RequestedScopes = request.GetScopes().ToArray(),
+            RequestedScopes = requestedScopes.ToArray(),
             AuthorizeRequestQuery = WithoutTicketMarkers(httpContext.Request.Query),
             CreatedAt = DateTimeOffset.UtcNow,
             ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(5),
@@ -411,6 +441,55 @@ public static class AuthorizationEndpoints
 
         return Results.Redirect($"/consent?ticket={ticket.Id:N}");
     }
+
+    // ── ADR 0027: entry to an App ─────────────────────────────────────────────
+
+    /// <summary>Appended by the access-denied page to the authorize URL it was given: the
+    /// user has seen the refusal, the client gets the error. It grants nothing, so it needs
+    /// no protection, and it is ignored unless the refusal still stands.</summary>
+    private const string AppAccessReturnMarker = "app_access_denied";
+
+    internal const string AppAccessDeniedDescription = "The user is not assigned to this application.";
+
+    internal static Task<AppAccessDecision> EvaluateAppAccessAsync(
+        HttpContext httpContext,
+        Guid userId,
+        ClaimsPrincipal? source,
+        string? clientId,
+        IEnumerable<string> scopes,
+        IEnumerable<string> resources) =>
+        httpContext.RequestServices.GetRequiredService<IAppAccessService>().EvaluateAsync(
+            userId, source is null ? [] : ReadSessionGroupIds(source),
+            clientId, scopes, resources, httpContext.RequestAborted);
+
+    /// <summary>The APIs of Apps that refused the user leave the token's audience with
+    /// their scopes, so a resource server that checks it rejects the token.</summary>
+    internal static void DropDeniedApps(ClaimsPrincipal principal, AppAccessDecision access)
+    {
+        principal.SetScopes(access.WithoutDeniedScopes(principal.GetScopes()));
+        principal.SetResources(access.WithoutDeniedAudiences(principal.GetResources()));
+    }
+
+    /// <summary><see cref="ResourceIndicatorHandler"/> refuses the whole request when one
+    /// <c>resource</c> is not granted; a refused App must only cost its own part.</summary>
+    private static void DropDeniedResources(OpenIddictRequest request, AppAccessDecision access)
+    {
+        var requested = request.GetResources();
+        var kept = access.WithoutDeniedAudiences(requested).ToArray();
+        if (kept.Length != requested.Length) request.Resources = [.. kept];
+    }
+
+    internal static void RecordAppAccessDenied(HttpContext httpContext, Guid userId, string? clientId, string operation) =>
+        httpContext.RequestServices.GetRequiredService<ISecurityAuditLog>().RecordTelemetry(new SecurityAuditRecord
+        {
+            EventType = AuditEvents.AppAccessDenied,
+            Severity = AuditSeverity.Warning,
+            TargetSubjectId = userId,
+            OAuthClientId = clientId,
+            OutcomeCode = AuditOutcomes.Rejected,
+            ReasonCode = "not_assigned",
+            OperationCode = operation,
+        });
 
     /// <summary>
     /// The locked authorize query a consent ticket replays. A spent
@@ -462,6 +541,7 @@ public static class AuthorizationEndpoints
     private static async Task<IReadOnlyList<string>?> TryRedeemConsentTicketAsync(
         HttpContext httpContext,
         OpenIddictRequest request,
+        IReadOnlyCollection<string> requestedScopes,
         Guid userId,
         IDocumentSession session)
     {
@@ -479,7 +559,7 @@ public static class AuthorizationEndpoints
             || ticket.Subject != userId
             || !string.Equals(ticket.ClientId, request.ClientId, StringComparison.Ordinal)
             || ticket.ConsumedAt < now.AddMinutes(-2)
-            || !ticket.RequestedScopes.ToHashSet(StringComparer.Ordinal).SetEquals(request.GetScopes()))
+            || !ticket.RequestedScopes.ToHashSet(StringComparer.Ordinal).SetEquals(requestedScopes))
         {
             return null;
         }
@@ -656,9 +736,24 @@ public static class AuthorizationEndpoints
                 if (grantedScopeError is not null) return grantedScopeError;
             }
 
+            // ADR 0027 — an assignment withdrawn since the grant ends here: no new token when
+            // no App is left, else one without the Apps that closed.
+            var appAccess = await EvaluateAppAccessAsync(
+                httpContext, user.Id, result.Principal, request.ClientId,
+                originalScopes ?? [], request.GetResources());
+            if (appAccess.IsDenied)
+            {
+                RecordAppAccessDenied(httpContext, user.Id, request.ClientId, "token");
+                return ForbidInvalidGrant(AppAccessDeniedDescription);
+            }
+            DropDeniedResources(request, appAccess);
+
             var principal = await CreateClaimsPrincipalAsync(
-                user, request, scopeManager, originalScopes, userManager,
+                user, request, scopeManager,
+                originalScopes is { } scopesOfGrant ? appAccess.WithoutDeniedScopes(scopesOfGrant).ToList() : null,
+                userManager,
                 cookiePrincipal: result.Principal);
+            DropDeniedApps(principal, appAccess);
 
             var authorizationId = result.Principal?.GetAuthorizationId();
             if (request.IsRefreshTokenGrantType())
@@ -1925,11 +2020,25 @@ public static class AuthorizationEndpoints
         NativeGrantSettings nativeSettings,
         IReadOnlyDictionary<string, DateTimeOffset> factors)
     {
+        // ADR 0027 — every native grant ends here. Session groups come from an external
+        // provider's browser sign-in, so there are none.
+        var appAccess = await EvaluateAppAccessAsync(
+            httpContext, user.Id, source: null, request.ClientId, request.GetScopes(), request.GetResources());
+        if (appAccess.IsDenied)
+        {
+            RecordAppAccessDenied(httpContext, user.Id, request.ClientId, "native");
+            return ForbidNativeGrant(Errors.AccessDenied, AppAccessDeniedDescription);
+        }
+        DropDeniedResources(request, appAccess);
+
         // userManager (NOT a plain session load) so the security stamp is
         // populated on the principal — without it the OAUTH-07 parity check
         // silently no-ops and the minted refresh chain escapes revocation.
         var principal = await CreateClaimsPrincipalAsync(
-            user, request, scopeManager, scopeOverrides: null, userManager, cookiePrincipal: null);
+            user, request, scopeManager,
+            scopeOverrides: appAccess.WithoutDeniedScopes(request.GetScopes()).ToList(),
+            userManager, cookiePrincipal: null);
+        DropDeniedApps(principal, appAccess);
         ApplySignInClaims(principal, factors);
 
         await BakeFederatedResourceAccessAsync(principal, user.Id, request, session, permissionService);

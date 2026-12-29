@@ -738,6 +738,10 @@ try
     builder.Services.AddScoped<Modgud.Authentication.Applications.IApplicationSettingsResolver,
         Modgud.Authentication.Applications.ApplicationSettingsResolver>();
 
+    // ADR 0027 — which Apps of a token request the user may enter.
+    builder.Services.AddScoped<Modgud.Authentication.Applications.IAppAccessService,
+        Modgud.Authentication.Applications.AppAccessService>();
+
     // ADR 0025 — which App a sign-in is for, and whether it reached that App's level.
     builder.Services.AddScoped<Modgud.Authentication.SignIn.ISignInRequirementService,
         Modgud.Authentication.SignIn.SignInRequirementService>();

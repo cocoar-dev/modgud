@@ -273,6 +273,11 @@ public static class AuditEvents
     /// <c>failed:connect</c>, <c>failed:ssrf</c>).</summary>
     public const string BackChannelLogoutFailed = "security.backchannel_logout_failed";
 
+    /// <summary>ADR 0027 — a signed-in user was refused tokens because they are not assigned
+    /// to any of the requested Apps. Fields: TargetSubjectId, OAuthClientId.
+    /// OperationCode = authorize|device|native|token.</summary>
+    public const string AppAccessDenied = "security.app_access_denied";
+
     // ─────────────────────────────────────────────────────────────────────
     // Taxonomy helper. Store ownership is selected through separate realm and
     // platform record types, never inferred from this event code.

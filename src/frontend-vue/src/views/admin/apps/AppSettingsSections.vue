@@ -40,6 +40,7 @@ const props = defineProps<{
   modelValue?: ApplicationSettingsDto | null
   applicationId?: string
   applicationName?: string
+  applicationSlug?: string
   /** R1 — wraps a page selection, which stores the App's settings document, so the parent's
    *  held settings version stays current (see adoptOwnVersion). */
   keepSettingsVersion?: (write: () => Promise<unknown>) => Promise<unknown>
@@ -48,7 +49,7 @@ const props = defineProps<{
 const groupStore = useGroupStore()
 const loginProviderStore = useLoginProviderStore()
 const appConfig = useAppConfigStore()
-const activeTab = ref<'origin' | 'registration' | 'signIn' | 'sessions' | 'grants' | 'rateLimits' | 'oauth' | 'sync' | 'pages'>('origin')
+const activeTab = ref<'origin' | 'access' | 'registration' | 'signIn' | 'sessions' | 'grants' | 'rateLimits' | 'oauth' | 'sync' | 'pages'>('origin')
 
 const groupOptions = ref<{ value: string; label: string }[]>([])
 const loginProviderOptions = ref<{ value: string; label: string }[]>([])
@@ -75,6 +76,8 @@ const f = reactive({
   },
   emailBranding: { override: false, productName: '', subjectPrefix: '', preheader: '', footerText: '', fromName: '', fromAddress: '', replyTo: '' },
   loginExperience: { override: false, internal: true, magicLink: true, providerIds: [] as string[] },
+  // No override toggle: the realm has no such setting, the checkbox is the switch.
+  access: { requireAssignment: false },
   selfReg: {
     override: false,
     posture: '' as '' | 'Off' | 'JitOnOtp' | 'ExplicitEndpoint' | 'InviteCode',
@@ -306,6 +309,7 @@ function resetForm() {
   f.emailBranding.fromName = ''; f.emailBranding.fromAddress = ''; f.emailBranding.replyTo = ''
   f.loginExperience.override = false; f.loginExperience.internal = true
   f.loginExperience.magicLink = true; f.loginExperience.providerIds = []
+  f.access.requireAssignment = false
   f.selfReg.override = false; f.selfReg.posture = ''; f.selfReg.enabled = false
   f.selfReg.requireEmailVerification = true; f.selfReg.requireAdminApproval = false
   f.selfReg.allowedEmailDomains = []; f.selfReg.defaultGroupIds = []
@@ -443,6 +447,7 @@ function populateForm(s?: ApplicationSettingsDto | null) {
     f.cimd.access = numStr(s.Cimd.AccessTokenLifetimeMinutes)
     f.cimd.refresh = numStr(s.Cimd.RefreshTokenLifetimeDays)
   }
+  f.access.requireAssignment = s.Access?.RequireAssignment ?? false
   if (s.ChangeFeed) {
     f.changeFeed.enabled = s.ChangeFeed.Enabled
     f.changeFeed.configured = true
@@ -640,6 +645,8 @@ function build(): ApplicationSettingsDto {
     Cimd: f.cimd.override
       ? { Enabled: keep('Cimd', 'Enabled', (x) => x.cimd.enabled, f.cimd.enabled), AccessTokenLifetimeMinutes: parseNum(f.cimd.access), RefreshTokenLifetimeDays: parseNum(f.cimd.refresh) }
       : null,
+    // Off and absent mean the same, so only the switched-on state is stored.
+    Access: f.access.requireAssignment ? { RequireAssignment: true } : null,
     // An App that never had a change feed and is not getting one now sends NO section:
     // these settings are REPLACE, so emitting the defaults would materialize an override
     // that says exactly what no override already says — and show up in every draft plan as
@@ -653,6 +660,13 @@ function build(): ApplicationSettingsDto {
       : null,
   }
 }
+
+// ── ADR 0027: which groups let their members into the app ──
+const openingGroups = computed(() => groupStore.groups
+  .filter((g) => !!props.applicationSlug && g.BoundTo.includes(props.applicationSlug)))
+const allAppsGroups = computed(() => groupStore.groups
+  .filter((g) => g.BoundTo.includes('*') && !openingGroups.value.includes(g)))
+const groupNames = (groups: { Name: string }[]) => groups.map((g) => g.Name).sort().join(', ')
 
 watch(() => props.modelValue, (s) => populate(s), { immediate: true })
 onMounted(async () => {
@@ -827,6 +841,7 @@ watch(() => [activeTab.value, props.applicationId] as const, ([tab]) => {
     </CoarNotice>
     <CoarTabGroup v-model="activeTab" class="tab-bar">
       <CoarTab id="origin">{{ t('admin.appSettings.tabs.origin', {}, 'Origin & Branding') }}</CoarTab>
+      <CoarTab id="access">{{ t('admin.appSettings.tabs.access', {}, 'Access') }}</CoarTab>
       <CoarTab id="registration">{{ t('admin.appSettings.tabs.registration', {}, 'Registrierung') }}</CoarTab>
       <CoarTab id="signIn">{{ t('admin.appSettings.tabs.signIn', {}, 'Sign-in') }}</CoarTab>
       <CoarTab id="sessions">{{ t('admin.appSettings.tabs.sessions', {}, 'Sessions') }}</CoarTab>
@@ -987,6 +1002,28 @@ watch(() => [activeTab.value, props.applicationId] as const, ([tab]) => {
         <!-- Rendered as THIS app (realm + its override), overlaid with the unsaved form. -->
         <EmailPreview :overlay="emailPreviewOverlay" :application-id="applicationId ?? null" />
       </div>
+    </div>
+
+    <!-- Who may enter the app (ADR 0027) -->
+    <div v-show="activeTab === 'access'" class="tab-content">
+      <div class="check-row">
+        <CoarCheckbox
+          v-model="f.access.requireAssignment"
+          :label="t('admin.appSettings.access.requireAssignment', {}, 'Only assigned users may sign in to this app')" />
+        <InfoTip :text="t('admin.appSettings.access.hint', {}, 'Modgud issues tokens for this app only to users in a group that names it, directly or through nested groups. Everyone else sees “No access to this app”. Off: every user of the realm gets a token, and the app decides alone.')" />
+      </div>
+      <CoarNotice v-if="openingGroups.length" variant="info">
+        {{ t('admin.appSettings.access.groups', { groups: groupNames(openingGroups) }, 'Groups that give access: {groups}') }}
+      </CoarNotice>
+      <CoarNotice v-else :variant="f.access.requireAssignment ? 'warning' : 'info'">
+        {{ t('admin.appSettings.access.noGroups', {}, 'No group names this app yet. With the restriction on, nobody can sign in to it. Assign the app to a group under Groups.') }}
+      </CoarNotice>
+      <p v-if="allAppsGroups.length" class="text-sm text-surface-500">
+        {{ t('admin.appSettings.access.allAppsGroups', { groups: groupNames(allAppsGroups) }, 'Groups for all apps (*) do not give access, only their roles apply: {groups}') }}
+      </p>
+      <p class="text-sm text-surface-500">
+        {{ t('admin.appSettings.access.selfRegHint', {}, 'If people can register for this app themselves, choose one of the groups that give access as a default group under Registration.') }}
+      </p>
     </div>
 
     <!-- Registration -->

@@ -191,11 +191,17 @@ async function decide(approve: boolean) {
     // ADR 0025 — the device's app requires more than this session proved: confirm the
     // missing factor on the login page, then come back here and approve again.
     if (resp.status === 403) {
-      const body = await resp.json().catch(() => null) as { RequiresStepUp?: boolean; ClientId?: string | null } | null
+      const body = await resp.json().catch(() => null) as { RequiresStepUp?: boolean; AppAccessDenied?: boolean; ClientId?: string | null } | null
       if (body?.RequiresStepUp) {
         const back = new URL(window.location.href)
         if (body.ClientId) back.searchParams.set('client_id', body.ClientId)
         window.location.href = `/login?stepup=1&redirect=${encodeURIComponent(back.pathname + back.search)}`
+        return
+      }
+      // ADR 0027 — the code stays valid, so an assigned account can still approve it.
+      if (body?.AppAccessDenied) {
+        phase.value = 'error'
+        error.value = t('device.appAccessDenied', {}, 'Your account is not assigned to this app. Sign in with another account, or ask your administrator for access.')
         return
       }
     }

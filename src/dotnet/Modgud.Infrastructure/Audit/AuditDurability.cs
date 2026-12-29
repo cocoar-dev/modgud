@@ -86,7 +86,8 @@ public static class AuditDurability
         AuditEvents.DcrClientGarbageCollected or
         AuditEvents.StaffingSessionEnded or
         AuditEvents.BackChannelLogoutSent or
-        AuditEvents.BackChannelLogoutFailed
+        AuditEvents.BackChannelLogoutFailed or
+        AuditEvents.AppAccessDenied
             => AuditDurabilityClass.Telemetry,
 
         _ => throw new ArgumentOutOfRangeException(

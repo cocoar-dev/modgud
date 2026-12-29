@@ -58,6 +58,10 @@ public class ApplicationSettings
     /// A non-null provider list is ordered and acts as an allow-list.</summary>
     public ApplicationLoginExperience? LoginExperience { get; set; }
 
+    /// <summary>ADR 0027 — who may enter this Application. Null = everyone who can sign in
+    /// to the realm.</summary>
+    public ApplicationAccess? Access { get; set; }
+
     /// <summary>Per-Application self-registration facet: the
     /// <see cref="SelfRegPosture"/> plus per-field overrides of the realm
     /// <see cref="SelfRegistrationSettings"/> policy (captcha stays realm-level).
@@ -179,6 +183,14 @@ public record ApplicationLoginExperience
     public bool? InternalLoginEnabled { get; init; }
     public bool? MagicLinkEnabled { get; init; }
     public List<Guid>? LoginProviderIds { get; init; }
+}
+
+/// <summary>ADR 0027 — entry to an Application, decided by Modgud before it issues a token.</summary>
+public record ApplicationAccess
+{
+    /// <summary>Only users in a group whose <c>BoundTo</c> names this Application get tokens
+    /// for it, directly or through nested groups. The <c>*</c> binding does not count.</summary>
+    public bool RequireAssignment { get; init; }
 }
 
 /// <summary>Per-Application self-registration overrides: the posture plus

@@ -161,7 +161,7 @@ public sealed record RealmManifestApp
     [Description("The app's permission catalog — the set of 'resource:action' permissions roles/APIs can grant from this app. Absent = keep the current catalog; [] clears it (entries still referenced by roles/APIs make the apply fail).")]
     public List<RealmManifestPermission>? Permissions { get; init; }
 
-    [Description("Optional per-App settings override (ADR-0011): Origin (host→app routing subdomain), Branding, PageTheme, EmailBranding, LoginExperience, SelfRegistration, NativeGrants, SignIn (ADR 0025), ClientSessions, DCR, CIMD, RegistrationFields, ChangeFeed. Patch semantics — only the sections you include change; omit to keep the App inheriting the realm settings.")]
+    [Description("Optional per-App settings override (ADR-0011): Origin (host→app routing subdomain), Branding, PageTheme, EmailBranding, LoginExperience, Access (ADR 0027: RequireAssignment), SelfRegistration, NativeGrants, SignIn (ADR 0025), ClientSessions, DCR, CIMD, RegistrationFields, ChangeFeed. Patch semantics — only the sections you include change; omit to keep the App inheriting the realm settings.")]
     public ApplicationSettingsDto? Settings { get; init; }
 }
 

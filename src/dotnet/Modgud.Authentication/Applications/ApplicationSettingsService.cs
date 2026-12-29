@@ -97,6 +97,8 @@ public sealed class ApplicationSettingsService(
         var isCreate = doc.CreatedAt == default;
         if (isCreate) doc.CreatedAt = DateTimeOffset.UtcNow;
 
+        if (dto.Access is not null) doc.Access = MapAccess(dto.Access);
+
         if (dto.SelfRegistration is not null)
         {
             var r = MapSelfRegistration(dto.SelfRegistration);
@@ -224,6 +226,8 @@ public sealed class ApplicationSettingsService(
         var doc = await session.LoadAsync<ApplicationSettings>(applicationId, ct)
                   ?? new ApplicationSettings { Id = applicationId, CreatedAt = DateTimeOffset.UtcNow };
         if (doc.CreatedAt == default) doc.CreatedAt = DateTimeOffset.UtcNow;
+
+        doc.Access = dto.Access is null ? null : MapAccess(dto.Access);
 
         if (dto.SelfRegistration is null) doc.SelfRegistration = null;
         else { var r = MapSelfRegistration(dto.SelfRegistration); if (r.IsError) return r.FirstError; doc.SelfRegistration = r.Value; }
@@ -525,6 +529,9 @@ public sealed class ApplicationSettingsService(
             Lastname = lastname.Value,
         };
     }
+
+    private static ApplicationAccess MapAccess(ApplicationAccessDto dto) =>
+        new() { RequireAssignment = dto.RequireAssignment };
 
     private static ErrorOr<ApplicationChangeFeedSettings> MapChangeFeed(ApplicationChangeFeedDto dto)
     {
@@ -841,6 +848,10 @@ public sealed class ApplicationSettingsService(
                 Username = doc.RegistrationFields.Username?.ToString(),
                 Firstname = doc.RegistrationFields.Firstname?.ToString(),
                 Lastname = doc.RegistrationFields.Lastname?.ToString(),
+            },
+            Access = doc.Access is null ? null : new ApplicationAccessDto
+            {
+                RequireAssignment = doc.Access.RequireAssignment,
             },
             ChangeFeed = doc.ChangeFeed is null ? null : new ApplicationChangeFeedDto
             {

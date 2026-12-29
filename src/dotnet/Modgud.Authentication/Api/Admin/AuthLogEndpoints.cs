@@ -275,6 +275,7 @@ internal static class AuditEventRenderer
             AuditEvents.LoginSprayDetected => "Password spray signal per source",
             AuditEvents.BackChannelLogoutSent => "Back-channel logout delivered",
             AuditEvents.BackChannelLogoutFailed => "Back-channel logout delivery",
+            AuditEvents.AppAccessDenied => "Application access without assignment",
             AuditEvents.ExternalLoginProtocolRejected => "External login protocol",
             AuditEvents.ExternalLoginPolicyRejected => "External login policy",
             AuditEvents.ExternalLoginConfigurationError => "External login configuration",

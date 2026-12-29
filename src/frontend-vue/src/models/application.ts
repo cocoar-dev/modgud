@@ -180,6 +180,12 @@ export interface ApplicationChangeFeedDto {
   MinimumEventCount: number
 }
 
+/** ADR 0027 — who may enter the app. */
+export interface ApplicationAccessDto {
+  /** Only users in a group that names the app in BoundTo get tokens for it ("*" does not count). */
+  RequireAssignment: boolean
+}
+
 export interface ApplicationSettingsDto {
   /** F7-05 — the stored version (read only; null while the app has no override). */
   Version?: string | null
@@ -188,6 +194,7 @@ export interface ApplicationSettingsDto {
   PageTheme?: ApplicationPageThemeDto | null
   EmailBranding?: ApplicationEmailBrandingDto | null
   LoginExperience?: ApplicationLoginExperienceDto | null
+  Access?: ApplicationAccessDto | null
   SelfRegistration?: ApplicationSelfRegistrationOverrideDto | null
   NativeGrants?: ApplicationNativeGrantsOverrideDto | null
   SignIn?: ApplicationSignInDto | null
