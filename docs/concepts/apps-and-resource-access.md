@@ -62,6 +62,10 @@ still belong to Acme's Principal scope. Modgud therefore needs no second
 per-user or per-position App-assignment list. The `"*"` binding assigns
 the group to every App in the realm.
 
+An App can also [admit only assigned users](../admin/applications#restricting-access):
+Modgud then issues tokens for it only to members of a group that names it.
+Here the `"*"` binding does not count.
+
 ## The App's second facet: a login experience (ADR-0011)
 
 The permission clamp above is the App's *first* facet. Since ADR-0011 an

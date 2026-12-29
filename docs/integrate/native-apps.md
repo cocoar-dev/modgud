@@ -431,6 +431,7 @@ The forwarded address is used for the **source** dimensions only; per-mailbox, p
 | Wrong/expired code, link, or passkey assertion | `invalid_grant` — **uniform** message + jitter (anti-enumeration); don't parse it for "which part was wrong" |
 | Second factor owed after the first factor (OTP & magic flows) | `400` `mfa_required` with an `mfa_token` — see [Second factor](#second-factor) |
 | Second factor must first be set up | `interaction_required` |
+| The App [admits only assigned users](../admin/applications#restricting-access) and this user is not one | `access_denied` |
 | `urn:cocoar:otp` while the target App's e-mail code is off | `unsupported_grant_type` |
 | Refresh after the App now requires a stronger sign-in than the refresh token proved | `invalid_grant` ("The application now requires a stronger sign-in") |
 | Rate limit hit (any auth endpoint) | `429 Too Many Requests` with `Retry-After` and `{ "error": "rate_limited", "policy", "dimension", "retryAfterSeconds" }` — honour `Retry-After`, never retry automatically. Limits are per mailbox, per App, per client and per source, realm-configurable under [Realm Settings → Rate Limits](../admin/realm-settings#rate-limits); see [Rate limits](../platform/rate-limits). |

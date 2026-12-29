@@ -575,6 +575,7 @@ async function save() {
           :model-value="clonePrefillSettings ?? dto?.Settings"
           :application-id="isCreate || isDraftRow ? undefined : id"
           :application-name="form.DisplayName || form.Slug"
+          :application-slug="form.Slug"
           :keep-settings-version="keepSettingsVersion"
         />
       </div>

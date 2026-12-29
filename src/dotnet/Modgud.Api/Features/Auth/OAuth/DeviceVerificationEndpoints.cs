@@ -174,6 +174,23 @@ public static class DeviceVerificationEndpoints
             // reach, exactly like /connect/authorize. Below it, the device page sends the
             // user to the login page for the missing factor and back.
             var deviceClientId = await ResolveDeviceClientIdAsync(userCodeToken, tokenManager, httpContext);
+            var scopeNames = await ResolveScopeNamesAsync(
+                request.UserCode, tokenManager, authorizationManager, httpContext.RequestAborted);
+
+            // ADR 0027 — refused before the second factor, like /connect/authorize. The
+            // device code stays pending, so another account can still approve it.
+            var appAccess = await AuthorizationEndpoints.EvaluateAppAccessAsync(
+                httpContext, user.Id, authResult.Principal, deviceClientId, scopeNames, []);
+            if (appAccess.IsDenied)
+            {
+                AuthorizationEndpoints.RecordAppAccessDenied(httpContext, user.Id, deviceClientId, "device");
+                return Results.Json(new
+                {
+                    Message = AuthorizationEndpoints.AppAccessDeniedDescription,
+                    AppAccessDenied = true,
+                }, statusCode: StatusCodes.Status403Forbidden);
+            }
+
             var requirements = httpContext.RequestServices.GetRequiredService<Modgud.Authentication.SignIn.ISignInRequirementService>();
             var signInTarget = await requirements.ResolveTargetAsync(deviceClientId, [], httpContext.RequestAborted);
             var signInDecision = await requirements.EvaluateAsync(
@@ -187,13 +204,11 @@ public static class DeviceVerificationEndpoints
                     ClientId = deviceClientId,
                 }, statusCode: StatusCodes.Status403Forbidden);
 
-            var scopeNames = await ResolveScopeNamesAsync(
-                request.UserCode, tokenManager, authorizationManager, httpContext.RequestAborted);
-
             var principal = await AuthorizationEndpoints.CreateClaimsPrincipalAsync(
                 user, request, scopeManager,
                 scopeOverrides: scopeNames.Count > 0 ? scopeNames : null,
                 userManager: userManager, cookiePrincipal: authResult.Principal);
+            AuthorizationEndpoints.DropDeniedApps(principal, appAccess);
 
             return Results.SignIn(principal, properties: null, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         }

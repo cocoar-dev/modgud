@@ -20,6 +20,8 @@ public record ApplicationSettingsDto
     public ApplicationPageThemeDto? PageTheme { get; init; }
     public ApplicationEmailBrandingDto? EmailBranding { get; init; }
     public ApplicationLoginExperienceDto? LoginExperience { get; init; }
+    /// <summary>ADR 0027 — who may enter this App (null = everyone in the realm).</summary>
+    public ApplicationAccessDto? Access { get; init; }
     public ApplicationSelfRegistrationDto? SelfRegistration { get; init; }
     public ApplicationNativeGrantsDto? NativeGrants { get; init; }
     /// <summary>ADR 0025 — sparse sign-in policy overrides for this App (null = inherit the realm).</summary>
@@ -86,6 +88,13 @@ public record ApplicationLoginExperienceDto
     /// <summary>Ordered ShortGuid allow-list. Null means every enabled external
     /// provider; an empty array intentionally disables every external provider.</summary>
     public string[]? LoginProviderIds { get; init; }
+}
+
+public record ApplicationAccessDto
+{
+    /// <summary>Only users in a group bound to this App by name get tokens for it. A group
+    /// bound to <c>*</c> (all Apps) does not count.</summary>
+    public bool RequireAssignment { get; init; }
 }
 
 public record ApplicationSelfRegistrationDto

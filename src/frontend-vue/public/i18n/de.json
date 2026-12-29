@@ -2395,7 +2395,8 @@
       "posture.inviteCode.redeem": "Einlösung: Der Code reist auf dem nativen Sign-up-Request mit (Feld InviteCode); unbekannte E-Mails werden nur mit gültigem, unbenutztem Code zu Nutzern. Bestehende bestätigte Nutzer melden sich normal an (der Code wird ignoriert).",
       "tabs": {
         "pages": "Seiten",
-        "signIn": "Anmeldung"
+        "signIn": "Anmeldung",
+        "access": "Zugang"
       },
       "pages": {
         "inheritRealm": "Realm erben",
@@ -2434,6 +2435,14 @@
           "dcr": "Dynamic Client Registration",
           "cimd": "Client-ID-Metadaten (CIMD)"
         }
+      },
+      "access": {
+        "requireAssignment": "Nur zugewiesene Benutzer dürfen sich bei dieser App anmelden",
+        "hint": "Modgud stellt Tokens für diese App nur Benutzern aus, die direkt oder über verschachtelte Gruppen in einer Gruppe sind, die diese App nennt. Alle anderen sehen „Kein Zugriff auf diese App“. Aus: Jeder Benutzer des Realms bekommt ein Token, und die App entscheidet allein.",
+        "groups": "Gruppen, die Zugang geben: {groups}",
+        "noGroups": "Noch nennt keine Gruppe diese App. Mit der Einschränkung kann sich niemand bei ihr anmelden. Ordne die App unter Gruppen einer Gruppe zu.",
+        "allAppsGroups": "Gruppen für alle Apps (*) geben keinen Zugang, nur ihre Rollen gelten: {groups}",
+        "selfRegHint": "Können sich Personen selbst für diese App registrieren, wähle unter Registrierung eine der Gruppen, die Zugang geben, als Standardgruppe."
       }
     },
     "emailPreview": {
@@ -2583,7 +2592,8 @@
       "approve": "Terminal registrieren",
       "approvedTitle": "Terminal registriert",
       "approvedBody": "Das Terminal schließt die Registrierung jetzt ab. Diese Seite kann geschlossen werden."
-    }
+    },
+    "appAccessDenied": "Dein Konto ist dieser App nicht zugewiesen. Melde dich mit einem anderen Konto an oder bitte deinen Administrator um Zugang."
   },
   "consent": {
     "title": "{client} autorisieren",
@@ -3224,5 +3234,12 @@
         "timezoneIndicator": "Zeitzone: {tz}"
       }
     }
+  },
+  "accessDenied": {
+    "title": "Kein Zugriff auf diese App",
+    "body": "Dein Konto ist dieser App nicht zugewiesen. Wenn du Zugang brauchst, wende dich an deinen Administrator.",
+    "signedInAs": "Angemeldet als {user}",
+    "otherAccount": "Anderes Konto verwenden",
+    "backToApp": "Zurück zur App"
   }
 }

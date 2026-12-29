@@ -59,6 +59,8 @@ A group can have members and roles without taking effect for permissions. The de
 | One or more concrete apps | The group only contributes when the requesting app is in this list. |
 | **empty** | Group is *dormant* for permission purposes — it counts nowhere. Useful for purely organisational groups like mailing lists ("HR team", "Vienna office"). |
 
+**Access to an app:** if an app [admits only assigned users](./applications#restricting-access), naming it here also lets the group's members sign in to it. **★ All apps (\*)** does not.
+
 **Practical behaviour:** you can temporarily remove an app from the list (e.g. during maintenance) without losing role assignments. Re-adding the app reactivates the group immediately. BoundTo changes never cascade-delete the group's roles.
 
 **Realm-admin groups:** for a group that confers `realm:admin` (through its own roles or a parent group), changing this list is a grant or withdrawal of realm administration for all its members. Only a realm administrator may change it, just as only a realm administrator may change such a group's members. Anyone else gets `403 Group.RealmAdminActivationForbidden`.

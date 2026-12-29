@@ -34,3 +34,4 @@ Records are numbered once and never renumbered or reused. A superseded record ke
 | [0024](./0024-a-manifest-identifies-by-id-never-by-name) | A manifest identifies by id, never by name | Accepted |
 | [0025](./0025-sign-in-assurance-is-required-by-the-target-app) | Sign-in assurance is required by the target app, not by the entry URL | Proposed |
 | [0026](./0026-test-accounts) | Test accounts are ordinary accounts with a marker | Proposed |
+| [0027](./0027-an-app-can-require-assignment) | An app can require assignment before it gets a token | Proposed |

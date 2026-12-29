@@ -162,6 +162,13 @@ const routes = [
       meta: { public: true },
     },
     {
+      // ADR 0027 — the app is closed to the signed-in user. /connect/authorize
+      // redirects here with ?redirect=<the authorize request>.
+      path: '/access-denied',
+      component: () => import('@/views/auth/AccessDeniedView.vue'),
+      meta: { public: true },
+    },
+    {
       // OAuth 2.0 Device Authorization Grant (RFC 8628) verification page.
       // A device shows the user "go to <host>/device" + a user code; the user
       // lands here either directly (then types the code) or via

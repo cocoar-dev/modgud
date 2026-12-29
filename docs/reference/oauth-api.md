@@ -110,6 +110,14 @@ handler returns 401 outside the OAuth flow; `/connect/authorize` is
 the exception that drives the login UX). After successful login and
 consent → 302 to the `redirect_uri` with `?code=…&state=…`.
 
+An App can [admit only assigned users](../admin/applications#restricting-access).
+If none of the requested Apps admits the user, Modgud shows a page that says so;
+from there the user can return to the client, which receives
+`error=access_denied`. With `prompt=none` the error comes back at once. Do not
+start a new authorize request automatically on this error. If only some of the
+Apps admit the user, the token is issued without the scopes and audiences of the
+others; read the granted scopes from `scope` in the token response.
+
 ### Token exchange
 
 ```http
@@ -258,6 +266,10 @@ client_secret=…
 Single-use with rotation: every use issues a new refresh token and
 invalidates the old one. Replay attempts return
 `invalid_grant`.
+
+`invalid_grant` also ends the chain when the user is no longer assigned to any
+of the granted Apps that [admit only assigned users](../admin/applications#restricting-access).
+If one of several Apps is left, the new tokens cover that one only.
 
 ## Device flow
 

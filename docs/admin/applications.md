@@ -142,6 +142,7 @@ re-inherits the realm.
 | **Branding** | Product name, primary colour, logo/favicon — the look of the login + consent UI when reached via this App. |
 | **Email branding** | Product name, sender display name, sender address, validated reply-to address, optional subject prefix, preheader and footer used in this App's outbound emails (OTP, magic link, reset, verification, ...). The sender address falls back to the realm's, then the deployment's; a custom address must be deliverable from your mail provider (SPF/DKIM). Logo and button colour follow effective App branding. See [Transactional email](../platform/email-customization). |
 | **Login methods** | Enable/disable internal password/passkey and magic-link entry points, and select/order the external OIDC/SAML providers exposed to this App. The allow-list is enforced by the public list and protocol start endpoints, not only hidden in the SPA. An explicit empty provider list disables all external providers. |
+| **Access** | *Only assigned users may sign in to this app*: Modgud issues tokens for the App only to users in a group that names it. Off by default. See [Restricting access](#restricting-access) below. |
 | **Self-registration** | Per-app override of the realm self-registration policy (allowed email domains, admin approval, default groups, ToS/privacy URLs) plus the **posture** (see below). Captcha stays realm-level. |
 | **Registration fields** | Per-app override of which identity fields (username / first / last name) are required when an account is created — each one inheriting the realm by default. See [Registration fields](#registration-fields) below. |
 | **Sign-in** | The App's sign-in policy (ADR 0025): minimum level (single or multi-factor), setup grace days, the sign-in methods and second factors the App offers, what happens when a user's own second factor is not offered, the App's passkey RP ID, the related-origins opt-in and the native app origins that may use the App's passkeys (Android and other apps without a web origin (see [Native apps → Passkeys](../integrate/native-apps#_3-passkeys-set-the-per-client-rp-id-and-serve-an-aasa-asset-links)). Every field inherits the realm's policy unless overridden; a policy nobody could satisfy (multi-factor required, no way to reach it) is rejected on save. The realm-only *administration minimum level* is not overridable. |
@@ -150,6 +151,21 @@ re-inherits the realm.
 | **DCR** | Per-app override of [Dynamic Client Registration](./dynamic-client-registration) (enable, token lifetimes, rate limits, reserved-name blocklist). |
 | **CIMD** | Per-app override of [Client-ID Metadata Documents](./client-id-metadata-documents) (enable, token lifetimes). |
 | **Rate limits** | Sparse override of the realm's [auth rate limits](../platform/rate-limits): only the overridden policy/dimension cells win, plus an optional own source allowlist and enforcement mode. |
+
+### Restricting access
+
+By default every user of the realm gets a token for the App, if need be one without roles or permissions, and the App has to turn people away itself. Switch on **Only assigned users may sign in to this app** (Settings → **Access**) and Modgud does that before the App hears of the user, so the App never creates an account for someone who may not enter.
+
+- **Who gets in:** users in a group whose [Active in applications](./groups#active-in-applications-the-activation-switch) names the App, directly or through nested groups. The group needs no roles. The tab lists these groups.
+- **Who does not:** everyone else. Groups for **★ All apps (\*)** do not give access, and neither does being a realm administrator; add yourself to one of the App's groups if you need it.
+- **What they see:** a page saying that they have no access to this app, with the choice to use another account or return to the App, which receives the OAuth error `access_denied`. They stay signed in to Modgud and to other Apps.
+- **When it applies:** to browser, native and device sign-in and to every token refresh. A user you remove gets no new tokens; an access token they already hold runs until it expires.
+
+If a client is linked to several Apps, the user gets a token as long as one of the requested Apps lets them in. It contains nothing of the others: no scope, no audience, no `resource_access` block.
+
+If people can register for the App themselves, choose one of its groups as **default group** in the self-registration section. Otherwise they are refused right after signing up.
+
+Refusals appear in the [auth log](./auth-log) as `security.app_access_denied`. Service accounts and positions are not affected by this setting.
 
 ### Self-registration posture
 
@@ -228,6 +244,7 @@ A setting is **always effective** when every reader resolves the App from the si
 | Branding, page theme, active pages | Always | The app-info endpoint resolves by the return URL's client or resource (`AppSettingsEndpoints.cs`, `ApplicationSettingsResolver.ResolveForReturnUrlAsync`). |
 | Login methods | Always | Login, external-provider, SAML, magic-link, passkey and native-passkey endpoints resolve by the client or resource of the authorize request (`AccountEndpoints.cs`, `ExternalAuthEndpoints.cs`, `SamlEndpoints.cs`, `MagicLinkEndpoints.cs`, `NativePasskeyEndpoints.cs`). |
 | Sign-in policy | Always (resolved from the sign-in target) | ADR 0025: the target App decides, never the host. The passkey RP ID additionally needs the login page to be served on that domain or below it, or the App's related-origins opt-in plus a `/.well-known/webauthn` file on the RP ID domain (see [Sign-in levels](../concepts/sign-in-levels#related-origins)). |
+| Access | Always | `AppAccessService.cs` reads the Apps of the requested resources, scopes or client. |
 | Client sessions | Always | `ClientSessionService.cs` reads the App bindings of the OAuth client. |
 | Consumer change feed | Always | The feed is addressed by App id (`AppChangeFeedEndpoints.cs`, `AppChangeFeedSubscription.cs`). |
 | Self-registration | Partly | Web sign-up resolves by client or resource (`RegisterEndpoints.cs`, `SelfRegistrationService.cs`); the native OTP request that signs up on the fly and native registration use the host only (`NativeOtpEndpoints.cs`, `NativeRegisterEndpoints.cs`). |
