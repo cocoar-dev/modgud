@@ -266,7 +266,7 @@ public interface ILoginUnlockMailer
 
 public sealed class LoginUnlockMailer(
     IDocumentSession session,
-    IEmailService email,
+    IMailDispatchQueue mailQueue,
     IEmailBrandingResolver branding,
     IMagicLinkConfiguration magicLink,
     IRealmProvisioningService realms,
@@ -296,7 +296,8 @@ public sealed class LoginUnlockMailer(
         await session.SaveChangesAsync(ct);
 
         var url = $"{RealmPublicUrl.RealmPublicBaseUrl(realm)}/magic-login?userId={user.Id}&token={Uri.EscapeDataString(token)}";
-        await email.SendTemplatedEmailAsync(
+        // Queued: the 401 this belongs to must not take longer than any other.
+        mailQueue.Enqueue(
             user.Email,
             EmailTemplate.LoginBlocked,
             await branding.ApplyAsync(new Dictionary<string, string>
@@ -305,7 +306,7 @@ public sealed class LoginUnlockMailer(
                 ["ActionUrl"] = url,
                 ["ExpirationMinutes"] = magicLink.ExpirationMinutes.ToString(),
                 ["WindowMinutes"] = windowMinutes.ToString(),
-            }, clientId: clientId, ct: ct), ct);
-        logger.LogInformation("Unlock mail sent to user {UserId}", user.Id);
+            }, clientId: clientId, ct: ct));
+        logger.LogInformation("Unlock mail queued for user {UserId}", user.Id);
     }
 }

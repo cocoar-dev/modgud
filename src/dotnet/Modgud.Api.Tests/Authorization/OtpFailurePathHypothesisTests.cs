@@ -57,6 +57,7 @@ public sealed class OtpFailurePathHypothesisTests(SharedPostgresFixture fixture)
                 .RequestNativeOtpAsync(user.Id, ct);
             Assert.False(issued.IsError);
         }
+        await WaitForQueuedMailsAsync();
         var mail = Factory.Services.GetRequiredService<InMemoryEmailService>().GetLastEmailTo(email);
         Assert.True(mail is not null);
         var match = Regex.Match(mail!.HtmlBody, @"\b(\d{6})\b");

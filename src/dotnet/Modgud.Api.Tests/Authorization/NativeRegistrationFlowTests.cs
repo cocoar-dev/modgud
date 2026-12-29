@@ -50,6 +50,7 @@ public class NativeRegistrationFlowTests : IntegrationTestBase
         emailService.Clear();
         var reqResp = await RequestNativeOtpAsync("p5-jit.localhost", newEmail);
         reqResp.EnsureSuccessStatusCode();
+        await WaitForQueuedMailsAsync();
         var msg = emailService.GetLastEmailTo(newEmail);
         Assert.NotNull(msg); // JIT issued a registration code to the unknown email
         var code = Regex.Match(msg!.HtmlBody, @"\b(\d{6})\b").Groups[1].Value;
@@ -101,6 +102,7 @@ public class NativeRegistrationFlowTests : IntegrationTestBase
         emailService.Clear();
         var resp = await RequestNativeOtpAsync("p5-named.localhost", newEmail, firstName: "Ada", lastName: "Lovelace");
         resp.EnsureSuccessStatusCode();
+        await WaitForQueuedMailsAsync();
         var msg = emailService.GetLastEmailTo(newEmail);
         Assert.NotNull(msg); // the registration code was issued
         // ADR 0018: the names travel on the pending record — no user yet.

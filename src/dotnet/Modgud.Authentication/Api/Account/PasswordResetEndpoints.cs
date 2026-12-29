@@ -7,6 +7,7 @@ using Modgud.Authentication;
 using Modgud.Authentication.Domain;
 using Modgud.Authentication.ExtensionMethods;
 using Modgud.Infrastructure.Email;
+using Modgud.Infrastructure.RateLimiting;
 using Modgud.Infrastructure.Realms;
 using Modgud.Authentication.RateLimiting;
 using Modgud.Domain.Realms;
@@ -33,7 +34,8 @@ public static class PasswordResetEndpoints
         group.MapPost("forgot-password", async (
             ForgotPasswordRequest request,
             UserManager<ApplicationUser> userManager,
-            IEmailService emailService,
+            IMailDispatchQueue mailQueue,
+            IProofMailBudget mailBudget,
             Modgud.Authentication.Applications.IEmailBrandingResolver emailBranding,
             IRealmProvisioningService realmSvc,
             Modgud.Authentication.SignIn.ISignInRequirementService signInRequirements,
@@ -43,6 +45,8 @@ public static class PasswordResetEndpoints
         {
             if (!await signInRequirements.PortalAllowsPasswordAsync(ct))
                 return Results.Json(new { Message = "Password operations are disabled" }, statusCode: 403);
+
+            var responseTime = UniformResponseTime.Start();
 
             // Always return success to prevent user enumeration
             var user = await userManager.FindByNameAsync(request.UserName)
@@ -57,7 +61,8 @@ public static class PasswordResetEndpoints
             // address would route the credential-reset path to a mailbox we
             // haven't established the user controls. Generic response holds
             // either way to keep enumeration silent.
-            if (realm is not null && user is not null && !string.IsNullOrEmpty(user.Email) && user.EmailConfirmed)
+            if (realm is not null && user is not null && !string.IsNullOrEmpty(user.Email) && user.EmailConfirmed
+                && await mailBudget.AllowAsync(ProofMailKind.Account, ct))
             {
                 var token = await userManager.GeneratePasswordResetTokenAsync(user);
                 var encodedToken = HttpUtility.UrlEncode(token);
@@ -74,7 +79,7 @@ public static class PasswordResetEndpoints
                 if (LoginRedirectGuard.IsSameOriginPath(request.ReturnUrl) && request.ReturnUrl != "/")
                     resetUrl += $"&redirect={Uri.EscapeDataString(request.ReturnUrl!)}";
 
-                await emailService.SendTemplatedEmailAsync(
+                mailQueue.Enqueue(
                     user.Email,
                     EmailTemplate.PasswordReset,
                     await emailBranding.ApplyAsync(new Dictionary<string, string>
@@ -82,8 +87,10 @@ public static class PasswordResetEndpoints
                         ["DisplayName"] = user.Firstname ?? user.UserName ?? "",
                         ["ActionUrl"] = resetUrl,
                         ["ExpirationMinutes"] = "1440",
-                    }, ct: ct), ct);
+                    }, ct: ct));
             }
+
+            await responseTime.HoldAsync();
 
             // Always return OK — never reveal if user/email exists
             return Results.Ok(new { Message = "Falls ein Konto mit diesem Benutzernamen existiert, wurde eine E-Mail gesendet." });

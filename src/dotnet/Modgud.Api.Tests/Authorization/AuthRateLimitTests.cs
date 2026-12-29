@@ -188,6 +188,7 @@ public partial class AuthRateLimitTests : IntegrationTestBase
             bodies.Add(await resp.Content.ReadAsStringAsync(ct));
         }
         Assert.Equal(bodies[0], bodies[2]); // uniform: the throttled request looks like the others
+        await WaitForQueuedMailsAsync();
         Assert.NotNull(emailService.GetLastEmailTo("spray1@nowhere.example"));
         Assert.NotNull(emailService.GetLastEmailTo("spray2@nowhere.example"));
         Assert.Null(emailService.GetLastEmailTo("spray3@nowhere.example"));

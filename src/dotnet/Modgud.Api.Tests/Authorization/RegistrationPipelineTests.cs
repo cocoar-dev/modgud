@@ -152,6 +152,7 @@ public partial class RegistrationPipelineTests : IntegrationTestBase
         (await RequestNativeOtpAsync(host, email)).EnsureSuccessStatusCode();
         (await RequestNativeOtpAsync(host, email)).EnsureSuccessStatusCode();
 
+        await WaitForQueuedMailsAsync();
         Assert.Equal(1, emailService.GetSentEmails().Count(m => m.To == email));
         var pending = await LoadPendingAsync(email);
         Assert.NotNull(pending);
@@ -182,6 +183,7 @@ public partial class RegistrationPipelineTests : IntegrationTestBase
         Assert.Equal(RegistrationProofKind.Link, pending!.ProofKind);
         Assert.False(string.IsNullOrEmpty(pending.PasswordHash));
 
+        await WaitForQueuedMailsAsync();
         var mail = emailService.GetLastEmailTo(email);
         Assert.NotNull(mail);
         var token = Uri.UnescapeDataString(Regex.Match(mail!.HtmlBody, @"token=([A-Za-z0-9_\-%]+)").Groups[1].Value);
@@ -227,6 +229,7 @@ public partial class RegistrationPipelineTests : IntegrationTestBase
         Assert.True(user!.EmailConfirmed);
         Assert.Equal(RegistrationSources.Web, user.RegistrationSource);
         Assert.Null(await LoadPendingAsync(email));
+        await WaitForQueuedMailsAsync();
         Assert.Null(emailService.GetLastEmailTo(email));
     }
 
@@ -346,6 +349,7 @@ public partial class RegistrationPipelineTests : IntegrationTestBase
         var emailService = Factory.Services.GetRequiredService<InMemoryEmailService>();
         emailService.Clear();
         (await RequestNativeOtpAsync(host, email, firstName)).EnsureSuccessStatusCode();
+        await WaitForQueuedMailsAsync();
         var mail = emailService.GetLastEmailTo(email);
         Assert.NotNull(mail);
         return mail!;

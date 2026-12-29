@@ -60,7 +60,6 @@ If a workflow needs secrets, drop them in `.secrets` (also
 gitignored):
 
 ```
-NUGET_API_KEY=fake-for-dry-run
 SHELF_API_KEY=fake-for-dry-run
 SHELF_BASE_URL=https://localhost
 GITHUB_TOKEN=ghp_dummytokenfordryruns

@@ -5,13 +5,17 @@ using Marten;
 using Marten.Patching;
 using Modgud.Authentication.Applications;
 using Modgud.Authentication.Domain;
+using Modgud.Authentication.RateLimiting;
 using Modgud.Infrastructure.Email;
+using Modgud.Infrastructure.RateLimiting;
 
 namespace Modgud.Authentication.Identity;
 
 public class EmailOtpService(
     IDocumentSession session,
     IEmailService emailService,
+    IMailDispatchQueue mailQueue,
+    IProofMailBudget mailBudget,
     EmailOtpConfiguration config,
     IEmailBrandingResolver emailBranding) : IEmailOtpService
 {
@@ -63,7 +67,7 @@ public class EmailOtpService(
         if (!user.IsActive || user.IsDeleted)
             return Error.Forbidden("EmailOtp.AccountInactive", "The account cannot sign in.");
 
-        return await IssueChallengeAsync(user, ct);
+        return await IssueChallengeAsync(user, ct, inBackground: true);
     }
 
     // ADR-0011 — native passwordless REGISTRATION. Same as the native-login issue
@@ -82,13 +86,16 @@ public class EmailOtpService(
         if (!user.IsActive || user.IsDeleted)
             return Error.Forbidden("EmailOtp.AccountInactive", "The account cannot sign in.");
 
-        return await IssueChallengeAsync(user, ct);
+        return await IssueChallengeAsync(user, ct, inBackground: true);
     }
 
     // Shared core: rate-limit, generate + hash + store the challenge (overwriting
     // any existing one for this user), and email the code. The per-method gates
     // (2FA opt-in vs. native confirmed-mailbox) run before this is reached.
-    private async Task<ErrorOr<bool>> IssueChallengeAsync(ApplicationUser user, CancellationToken ct)
+    // inBackground: for anonymous requests, whose answer must not wait for the mail
+    // server — that would tell a known address from an unknown one. A caller that has
+    // already proved a first factor waits, so it learns about a failed delivery.
+    private async Task<ErrorOr<bool>> IssueChallengeAsync(ApplicationUser user, CancellationToken ct, bool inBackground = false)
     {
         // Rate limiting: check if a recent challenge exists. A CONSUMED challenge
         // must not throttle the next request — consuming now leaves the row in
@@ -104,6 +111,9 @@ public class EmailOtpService(
                 return Error.Validation("EmailOtp.AlreadySent",
                     "A verification code was recently sent. Please wait before requesting a new one.");
         }
+
+        if (!await mailBudget.AllowAsync(ProofMailKind.Account, ct))
+            return Error.Failure("EmailOtp.MailBudgetExhausted", "No verification code can be sent at the moment.");
 
         // Generate 6-digit OTP
         var code = GenerateOtpCode();
@@ -151,16 +161,16 @@ public class EmailOtpService(
         }
 
         // Send email
-        await emailService.SendTemplatedEmailAsync(
-            user.Email!,
-            EmailTemplate.EmailOtp,
-            await emailBranding.ApplyAsync(new Dictionary<string, string>
-            {
-                ["DisplayName"] = user.Firstname ?? user.UserName ?? "",
-                ["Code"] = code,
-                ["ExpirationMinutes"] = config.ExpirationMinutes.ToString(),
-            }, ct: ct),
-            ct);
+        var model = await emailBranding.ApplyAsync(new Dictionary<string, string>
+        {
+            ["DisplayName"] = user.Firstname ?? user.UserName ?? "",
+            ["Code"] = code,
+            ["ExpirationMinutes"] = config.ExpirationMinutes.ToString(),
+        }, ct: ct);
+        if (inBackground)
+            mailQueue.Enqueue(user.Email!, EmailTemplate.EmailOtp, model);
+        else
+            await emailService.SendTemplatedEmailAsync(user.Email!, EmailTemplate.EmailOtp, model, ct);
 
         return true;
     }

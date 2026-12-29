@@ -9,15 +9,26 @@ Limits are configured per realm under **Realm Settings → Security → Authenti
 | Dimension | Keyed by | Role | On rejection |
 | --- | --- | --- | --- |
 | **Target** | the mailbox / username the request is about | **the defence** — a mailbox receives only a handful of codes or links per hour no matter where the requests come from. NAT-neutral: it counts per person. | `429` |
-| **App** | the Application (or the realm when there is none) | **the cost brake** — a global ceiling on outbound proofs per hour, bounding damage under any novel attack. | `429` |
-| **Client** | the OAuth client (authenticated, or the claimed `client_id`) | bounds one integration — including a [trusted forwarder](#trusted-forwarders). | `429` |
+| **App** | the Application (or the realm when there is none) | **the cost brake** — a ceiling on the proofs really sent per hour, bounding damage under any novel attack. See [App budgets](#app-budgets). | **silent** — the response stays the uniform "code sent", nothing is sent |
+| **Client** | the authenticated OAuth client; for a public client at the token endpoint the `client_id` **together with the source** | bounds one integration — including a [trusted forwarder](#trusted-forwarders). | `429` |
 | **Source** | the caller's address (IPv4 address, IPv6 /64) | **a coarse anomaly brake**, sized so that a whole office behind one NAT address never notices it. A token bucket: a burst is absorbed, then the bucket refills continuously. | `429` |
 | **Sign-ups per source** | the caller's address, counted only when a request enters the registration pipeline for an *unknown* address | **the spam signal** — many unknown addresses from one origin. | **silent** — the response stays the uniform "code sent", nothing is sent |
 | **Device** | a browser the user has completed a login from before (the `Modgud.Device` cookie), per user — `login` policy only | **the user's own devices** — their failures never share a bucket with strangers. See [Password login](#password-login-device-aware-throttling). | uniform `401` |
 
 The roles are deliberate and not interchangeable. The old model had one dimension (per IP, 5 per hour) — tight only because nothing else existed, and a lock-out for any corporate network. A realm cannot weaken the model by turning a dimension off for the wrong reason: turning **Source** off never removes **Target** or **App**.
 
-The **sign-ups-per-source** ceiling is silent on purpose. A `429` that fired only for unknown addresses would tell an attacker which addresses exist. So the endpoint answers exactly as it does for a known address, and simply sends nothing.
+The **sign-ups-per-source** ceiling is silent on purpose. A `429` that fired only for unknown addresses would tell an attacker which addresses exist. So the endpoint answers exactly as it does for a known address, and simply sends nothing. The **App** budget is silent for the same reason.
+
+### App budgets
+
+The App budget is charged when a proof is about to be sent, not when a request arrives. It is kept separately for
+
+- **authenticated confidential clients** and **anonymous callers**, which includes native apps that request their codes directly,
+- **existing accounts** and **sign-ups** (addresses without an account).
+
+Each of these budgets has the configured limit. An immediate sign-up, in a realm that does not verify addresses, counts as a sign-up although no mail is sent.
+
+Assign every confidential client to **exactly one App**. A client with no App, or with several, shares the budget of the realm with all others like it. Watch the [rejection metric](#observability) for the `app` dimension: callers do not learn that a budget is spent.
 
 ## Policies and defaults
 
@@ -42,7 +53,7 @@ A **fixed window** reads "at most N per window". A **token bucket** (the entries
 
 ### A worked example
 
-1000 users behind one corporate NAT address each fetch a login code in the morning: roughly 1000 requests from one source within an hour, spread over 1000 mailboxes. The **Source** bucket (300 burst, 20 refilled per minute) never becomes visible, and **Target** still caps every mailbox at five codes per hour. One person in that office spraying 300 invented addresses hits **sign-ups per source** after ten, the sends stop silently, and the colleagues notice nothing. **App** bounds the mail cost even if the office is [allowlisted](#source-allowlist).
+1000 users behind one corporate NAT address each fetch a login code in the morning: roughly 1000 requests from one source within an hour, spread over 1000 mailboxes. The **Source** bucket (300 burst, 20 refilled per minute) never becomes visible, and **Target** still caps every mailbox at five codes per hour. One person in that office spraying 300 invented addresses hits **sign-ups per source** after ten, the sends stop silently, and the colleagues notice nothing. The **App** budget bounds the mail cost even if the office is [allowlisted](#source-allowlist).
 
 ## Password login: device-aware throttling
 
@@ -70,7 +81,7 @@ A realm that still carries a **per-IP rule from before the multi-dimensional lim
 
 ## The 429 contract
 
-Every rejection is the same shape, for every policy:
+Every loud rejection is the same shape, for every policy; `dimension` is `source`, `target` or `client`:
 
 ```http
 HTTP/1.1 429 Too Many Requests
@@ -90,7 +101,7 @@ A backend-for-frontend (BFF) that calls the auth endpoints server-to-server pres
 2. A realm admin grants it the capability **`cap:trusted-forwarder`** on the client's *Flows* tab.
 3. On every auth call it makes on a user's behalf, the BFF authenticates with `client_secret_basic` (`Authorization: Basic base64(client_id:client_secret)`) and sends the end user's address in the header **`Modgud-Forwarded-For`** (one IPv4 or IPv6 literal, no port).
 
-Modgud then uses the forwarded address for the **Source** dimensions. Nothing else changes: **Target**, **Client** and **App** apply to the forwarder unchanged, so a compromised or misconfigured BFF can at most spend its own client budget — it can never spam a mailbox past Target nor exceed the App ceiling. A capability may *shift* a dimension, never *lift* a limit.
+Modgud then uses the forwarded address for the **Source** dimensions. Nothing else changes: **Target**, **Client** and **App** apply to the forwarder unchanged, so a compromised or misconfigured BFF can at most spend its own client budget — it can never spam a mailbox past Target nor exceed the App budget. A capability may *shift* a dimension, never *lift* a limit.
 
 The header is refused in every other situation, with a `400` that is independent of any target identifier:
 
@@ -105,12 +116,16 @@ The header is refused in every other situation, with a `400` that is independent
 
 An Application can override individual cells (a policy's dimension), its own allowlist and its own enforcement mode under *Application → Settings → Rate limits*. Only the overridden cells win; everything else inherits the realm's effective values. The Application override is exported and imported with the [realm manifest](../admin/realm-provisioning) like every other App setting.
 
+## Mail delivery and response time
+
+Requests for a code or link are answered without waiting for the mail server, after a time that does not depend on the outcome (usually 300 to 500 ms). The mail is sent in the background right after. If delivery fails, the error is in the log and in the realm's error feed, not in the response; the user asks for a new code. Mails that wait when the process is stopped are sent during shutdown as far as the shutdown timeout allows.
+
 ## Multiple instances
 
 Counters live in Postgres — in the realm's own database, and in the global store for the realm-independent installation endpoints — as one atomic upsert per request. Every Modgud instance therefore agrees on every count; there is no per-process state to bypass by hopping between instances. Idle counters are pruned by the hourly [pending-registration sweep](../admin/scheduled-jobs#pending-registration-sweep-pending-registration-sweep).
 
 ## Observability
 
-The counter `modgud.auth.rate_limit.rejections` carries the policy, the dimension and the mode (`enforce` / `log-only`) — never the bucket value, so no address or mailbox ends up in metrics. Log-only rejections are logged at warning level with the same tags.
+The counter `modgud.auth.rate_limit.rejections` carries the policy, the dimension and the mode (`enforce` / `log-only`) — never the bucket value, so no address or mailbox ends up in metrics. Log-only rejections, and rejections by a silent dimension, are logged at warning level with the same tags.
 
 Login throttling adds `modgud.auth.login.throttled{bucket, mode}` and `modgud.auth.login.spray_detected`, plus the security-audit events `security.login_throttled` (with the bucket as reason) and `security.login_spray_detected` (with the threshold as count), visible on the realm's auth log.

@@ -332,6 +332,7 @@ public static class AccountEndpoints
             CancellationToken ct) =>
         {
             const string genericMessage = "If your email is registered, you will receive a verification code.";
+            var responseTime = UniformResponseTime.Start();
             if (string.IsNullOrWhiteSpace(request?.Email))
                 return Results.Json(new { Message = "Email is required" }, statusCode: 400);
 
@@ -358,7 +359,7 @@ public static class AccountEndpoints
                 request.Email, request.FirstName, request.LastName, request.InviteCode,
                 applicationId, effective.SelfRegPosture, session, userManager,
                 emailOtpService, registrationPipeline, inviteService, testAccounts, ct);
-            await NativeOtpEndpoints.AntiTimingDelayAsync();
+            await responseTime.HoldAsync();
             return Results.Ok(new { Message = genericMessage });
         })
         .WithName("Account_PasswordlessOtpRequest")
@@ -398,10 +399,11 @@ public static class AccountEndpoints
                     title: "Login.InternalDisabled",
                     detail: "Internal sign-in is disabled for this application.");
 
+            var responseTime = UniformResponseTime.Start();
             async Task<IResult> InvalidCode()
             {
                 ModgudMeters.RecordLogin(ModgudMeters.LoginMethod.EmailOtp, ModgudMeters.LoginOutcome.Failure);
-                await NativeOtpEndpoints.AntiTimingDelayAsync();
+                await responseTime.HoldAsync();
                 return Results.Problem(
                     statusCode: StatusCodes.Status400BadRequest,
                     title: "PasswordlessOtp.InvalidCode",

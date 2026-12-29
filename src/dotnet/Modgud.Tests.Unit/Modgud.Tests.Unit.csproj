@@ -22,6 +22,7 @@
          Keep their transitive security minima until upstream requires them. -->
     <PackageReference Include="System.Security.Cryptography.Xml" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Common" />
+    <PackageReference Include="System.Formats.Cbor" />
   </ItemGroup>
 
   <!--

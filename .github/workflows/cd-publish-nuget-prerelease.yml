@@ -38,8 +38,9 @@ name: CD - Publish NuGet Prerelease
 #     platform-specific behavior; multi-OS coverage would just slow
 #     the gate down without catching anything new.
 #
-# Required org-wide secret: NUGET_API_KEY (nuget.org "Push" scope,
-# glob `Modgud.*`).
+# No API key is stored: nuget.org trusts this workflow file through a
+# trusted publishing policy (owner `cocoar`, repository `cocoar-dev/modgud`).
+# Renaming the file needs a new policy; `cd-release.yml` has its own.
 
 on:
   workflow_dispatch:
@@ -93,6 +94,7 @@ jobs:
     needs: test
     permissions:
       contents: read
+      id-token: write  # NuGet.org sign-in
     env:
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
@@ -175,10 +177,21 @@ jobs:
       # permanent (only unlistable) and there is no anonymous-pullable
       # alternative feed, so we keep the public feed to develop betas +
       # stable releases only.
+      #
+      # Trusted publishing: nuget.org exchanges this run's GitHub OIDC token for
+      # a key that is valid for one hour, so sign in right before the push.
+      - name: Sign in to NuGet.org (trusted publishing)
+        id: nuget
+        if: github.ref == 'refs/heads/develop'
+        uses: NuGet/login@v1
+        with:
+          # The nuget.org user who created the trusted publishing policy.
+          user: bwi-cocoar
+
       - name: Push prerelease to NuGet.org
         if: github.ref == 'refs/heads/develop'
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
         run: |
           shopt -s nullglob
           for p in "$GITHUB_WORKSPACE"/artifacts/*.nupkg "$GITHUB_WORKSPACE"/artifacts/*.snupkg; do

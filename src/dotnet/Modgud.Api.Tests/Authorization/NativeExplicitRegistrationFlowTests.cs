@@ -55,6 +55,7 @@ public class NativeExplicitRegistrationFlowTests : IntegrationTestBase
         emailService.Clear();
         var resp = await PostAsync("/api/account/native/register", "p-explicit.localhost", newEmail);
         resp.EnsureSuccessStatusCode();
+        await WaitForQueuedMailsAsync();
         var msg = emailService.GetLastEmailTo(newEmail);
         Assert.NotNull(msg);
         var code = Regex.Match(msg!.HtmlBody, @"\b(\d{6})\b").Groups[1].Value;
@@ -94,6 +95,7 @@ public class NativeExplicitRegistrationFlowTests : IntegrationTestBase
         var resp = await PostAsync("/api/account/native/register", "p-explicit-guard.localhost", email);
         resp.EnsureSuccessStatusCode(); // uniform response either way
 
+        await WaitForQueuedMailsAsync();
         Assert.Null(emailService.GetLastEmailTo(email));
         Assert.Null(await QuerySystemUserByEmailAsync(email));
     }

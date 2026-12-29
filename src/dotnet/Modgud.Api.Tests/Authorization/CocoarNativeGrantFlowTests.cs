@@ -279,6 +279,7 @@ public partial class CocoarNativeGrantFlowTests : IntegrationTestBase
             new { Email = "nobody@nowhere.example" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        await WaitForQueuedMailsAsync();
         Assert.Null(emailService.GetLastEmailTo("nobody@nowhere.example"));
     }
 
@@ -598,6 +599,7 @@ public partial class CocoarNativeGrantFlowTests : IntegrationTestBase
             new { Email = TestEmail }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
 
+        await WaitForQueuedMailsAsync();
         var email = emailService.GetLastEmailTo(TestEmail);
         Assert.NotNull(email);
         var match = OtpCodeRegex().Match(email!.HtmlBody);
@@ -615,6 +617,7 @@ public partial class CocoarNativeGrantFlowTests : IntegrationTestBase
         var otp = scope.ServiceProvider.GetRequiredService<Modgud.Authentication.Identity.IEmailOtpService>();
         var result = await otp.RequestNativeOtpAsync(userId, TestContext.Current.CancellationToken);
         Assert.False(result.IsError, "RequestNativeOtpAsync failed to issue a challenge");
+        await WaitForQueuedMailsAsync();
         var email = emailService.GetLastEmailTo(TestEmail);
         Assert.NotNull(email);
         return OtpCodeRegex().Match(email!.HtmlBody).Groups[1].Value;

@@ -12,6 +12,7 @@ using Modgud.Authentication.SelfRegistration;
 using Modgud.Authorization.Principals;
 using Modgud.Domain.Users.Events;
 using Modgud.Infrastructure.Email;
+using Modgud.Infrastructure.RateLimiting;
 
 namespace Modgud.Authentication.Registration;
 
@@ -40,7 +41,7 @@ public sealed record RegistrationRequest(
 /// </summary>
 public enum RegistrationRequestOutcome
 {
-    /// <summary>Pending record written (or refreshed) and the proof mailed.</summary>
+    /// <summary>Pending record written (or refreshed) and the proof handed to the mail queue.</summary>
     Sent,
 
     /// <summary>A proof was mailed to this address less than the cooldown ago; nothing sent.</summary>
@@ -52,8 +53,8 @@ public enum RegistrationRequestOutcome
     /// <summary>The address already belongs to a user; the pipeline is never entered.</summary>
     AddressTaken,
 
-    /// <summary>The silent per-source registration ceiling (ADR 0019) was hit: this
-    /// source sprayed too many unknown addresses. Nothing written, nothing sent.</summary>
+    /// <summary>A silent ceiling (ADR 0019) was hit: this source sprayed too many unknown
+    /// addresses, or the App's sign-up budget is spent. Nothing written, nothing sent.</summary>
     Throttled,
 }
 
@@ -98,10 +99,11 @@ public sealed class RegistrationPipeline(
     IDocumentSession session,
     UserManager<ApplicationUser> userManager,
     IUserStore<ApplicationUser> userStore,
-    IEmailService emailService,
+    IMailDispatchQueue mailQueue,
     IEmailBrandingResolver emailBranding,
     IRegistrationInviteService inviteService,
     Modgud.Authentication.RateLimiting.IRegistrationThrottle throttle,
+    Modgud.Authentication.RateLimiting.IProofMailBudget mailBudget,
     Modgud.Authorization.Services.IPermissionService permissionService,
     ILogger<RegistrationPipeline> logger) : IRegistrationPipeline
 {
@@ -122,6 +124,7 @@ public sealed class RegistrationPipeline(
     public const string ErrorInvalidProof = "Registration.InvalidProof";
     public const string ErrorAlreadyConsumed = "Registration.AlreadyConsumed";
     public const string ErrorRejected = "Registration.Rejected";
+    public const string ErrorThrottled = "Registration.Throttled";
     public const string ErrorAddressTaken = "Registration.AddressTaken";
 
     // ── Request ──────────────────────────────────────────────────────────────
@@ -149,6 +152,9 @@ public sealed class RegistrationPipeline(
                 request.Source, LogPiiMasking.MaskEmail(request.Email));
             return RegistrationRequestOutcome.Cooldown;
         }
+
+        if (!await mailBudget.AllowAsync(ProofMailKind.SignUp, ct))
+            return RegistrationRequestOutcome.Throttled;
 
         var (secret, hash) = NewSecret(request.ProofKind);
         // Re-issue MUST mutate the loaded row (it carries the version); a fresh instance
@@ -231,6 +237,10 @@ public sealed class RegistrationPipeline(
         var normalized = PendingRegistration.NormalizeEmail(request.Email);
         if (await AddressBelongsToUserAsync(normalized, ct))
             return Error.Conflict(ErrorAddressTaken, "The address already belongs to an account.");
+
+        // No mail here, but the same App ceiling bounds how many accounts can be created.
+        if (!await mailBudget.AllowAsync(ProofMailKind.SignUp, ct))
+            return Error.Failure(ErrorThrottled, "Too many registrations at the moment.");
 
         var now = DateTimeOffset.UtcNow;
         var transient = new PendingRegistration { Id = PendingRegistration.IdFor(normalized), CreatedAt = now };
@@ -408,7 +418,7 @@ public sealed class RegistrationPipeline(
         {
             if (pending.ProofKind == RegistrationProofKind.Code)
             {
-                await emailService.SendTemplatedEmailAsync(
+                mailQueue.Enqueue(
                     pending.Email,
                     EmailTemplate.EmailOtp,
                     await emailBranding.ApplyAsync(new Dictionary<string, string>
@@ -416,8 +426,7 @@ public sealed class RegistrationPipeline(
                         ["DisplayName"] = displayName,
                         ["Code"] = secret,
                         ["ExpirationMinutes"] = ((int)CodeLifetime.TotalMinutes).ToString(),
-                    }, pending.ApplicationId, pending.ClientId, ct),
-                    ct);
+                    }, pending.ApplicationId, pending.ClientId, ct));
             }
             else
             {
@@ -425,7 +434,7 @@ public sealed class RegistrationPipeline(
                 if (!string.IsNullOrEmpty(pending.ReturnUrl))
                     url += $"&redirect={Uri.EscapeDataString(pending.ReturnUrl)}";
 
-                await emailService.SendTemplatedEmailAsync(
+                mailQueue.Enqueue(
                     pending.Email,
                     EmailTemplate.EmailVerification,
                     await emailBranding.ApplyAsync(new Dictionary<string, string>
@@ -433,15 +442,14 @@ public sealed class RegistrationPipeline(
                         ["DisplayName"] = displayName,
                         ["ActionUrl"] = url,
                         ["ExpirationHours"] = ((int)LinkLifetime.TotalHours).ToString(),
-                    }, pending.ApplicationId, pending.ClientId, ct),
-                    ct);
+                    }, pending.ApplicationId, pending.ClientId, ct));
             }
         }
         catch (Exception ex)
         {
-            // Delivery problems must not turn into a response-shape difference.
+            // Problems with the mail must not turn into a response-shape difference.
             logger.LogWarning(ex,
-                "Registration: proof delivery failed (source={Source}, email={Email})",
+                "Registration: proof mail could not be prepared (source={Source}, email={Email})",
                 pending.Source, LogPiiMasking.MaskEmail(pending.Email));
         }
     }

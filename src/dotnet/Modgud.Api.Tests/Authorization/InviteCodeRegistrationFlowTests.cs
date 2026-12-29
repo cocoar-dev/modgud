@@ -55,6 +55,7 @@ public class InviteCodeRegistrationFlowTests : IntegrationTestBase
         var resp = await RequestNativeOtpAsync(Host, email, code);
         resp.EnsureSuccessStatusCode();
 
+        await WaitForQueuedMailsAsync();
         var msg = emailService.GetLastEmailTo(email);
         Assert.NotNull(msg); // a registration code was issued → the gate opened
         var otp = Regex.Match(msg!.HtmlBody, @"\b(\d{6})\b").Groups[1].Value;
@@ -88,6 +89,7 @@ public class InviteCodeRegistrationFlowTests : IntegrationTestBase
         var resp = await RequestNativeOtpAsync(Host, email, inviteCode: null);
         resp.EnsureSuccessStatusCode();
 
+        await WaitForQueuedMailsAsync();
         Assert.Null(emailService.GetLastEmailTo(email)); // no code → no email
         Assert.Null(await QuerySystemUserByEmailAsync(email)); // no user created
     }
@@ -125,6 +127,7 @@ public class InviteCodeRegistrationFlowTests : IntegrationTestBase
             var resp = await RequestNativeOtpAsync(Host, email, code);
             Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
             bodies.Add(await resp.Content.ReadAsStringAsync(ct));
+            await WaitForQueuedMailsAsync();
             Assert.Null(emailService.GetLastEmailTo(email));
         }
         Assert.Single(bodies.Distinct());
@@ -154,6 +157,7 @@ public class InviteCodeRegistrationFlowTests : IntegrationTestBase
         // guarantee now shows as exactly ONE registration code being issued.
         Assert.Null(await QuerySystemUserByEmailAsync(emailA));
         Assert.Null(await QuerySystemUserByEmailAsync(emailB));
+        await WaitForQueuedMailsAsync();
         var issued = new[] { emailService.GetLastEmailTo(emailA), emailService.GetLastEmailTo(emailB) }
             .Count(m => m is not null);
         Assert.Equal(1, issued); // single-use held — only one sign-up got a code
@@ -177,6 +181,7 @@ public class InviteCodeRegistrationFlowTests : IntegrationTestBase
         resp.EnsureSuccessStatusCode();
 
         // A login OTP was sent (the user signs in) ...
+        await WaitForQueuedMailsAsync();
         Assert.NotNull(emailService.GetLastEmailTo(email));
         // ... and the code is still unused.
         var stored = await LoadCodeByPlaintextAsync(app.Id, code);

@@ -342,6 +342,7 @@ public class IssuerAnchoringFlowTests : IntegrationTestBase
         var otp = scope.ServiceProvider.GetRequiredService<IEmailOtpService>();
         var result = await otp.RequestNativeOtpAsync(userId, ct);
         Assert.False(result.IsError, "RequestNativeOtpAsync failed to issue a challenge");
+        await WaitForQueuedMailsAsync();
         var msg = emailService.GetLastEmailTo(email);
         Assert.NotNull(msg);
         return Regex.Match(msg!.HtmlBody, @"\b(\d{6})\b").Groups[1].Value;

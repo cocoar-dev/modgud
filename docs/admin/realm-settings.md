@@ -226,7 +226,7 @@ override.
 
 ## Rate Limits
 
-Multi-dimensional ceilings for this realm's public auth endpoints — per **target** (the mailbox: the defence), per **App** (the mail-cost brake), per **client**, per **source** (a coarse, NAT-sized brake) and a silent **sign-ups-per-source** ceiling against address spraying. Each policy row shows the effective value per dimension; an empty cell inherits the shipped default, an overridden cell stores only that override. The page also carries the **source allowlist** (addresses / CIDR ranges exempt from the source dimensions only) and the **enforcement mode** (enforce, or log-only for rollout).
+Multi-dimensional ceilings for this realm's public auth endpoints — per **target** (the mailbox: the defence), per **App** (the mail-cost brake, counted per mail sent and silent), per **client**, per **source** (a coarse, NAT-sized brake) and a silent **sign-ups-per-source** ceiling against address spraying. Each policy row shows the effective value per dimension; an empty cell inherits the shipped default, an overridden cell stores only that override. The page also carries the **source allowlist** (addresses / CIDR ranges exempt from the source dimensions only) and the **enforcement mode** (enforce, or log-only for rollout).
 
 See [Rate limits](../platform/rate-limits) for the dimensions, the defaults per policy, the trusted-forwarder capability for backends-for-frontend, and the `429` contract.
 

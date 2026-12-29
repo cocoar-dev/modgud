@@ -426,7 +426,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write      # sigstore keyless identity for the attestation
+      id-token: write      # NuGet.org sign-in + sigstore identity for the attestation
       attestations: write  # GitHub attestation store
 
     steps:
@@ -449,9 +449,18 @@ jobs:
       - name: Setup .NET (for `dotnet nuget push`)
         uses: ./.github/actions/setup-dotnet
 
+      # Trusted publishing: nuget.org exchanges this run's GitHub OIDC token for
+      # a key that is valid for one hour, so sign in right before the push.
+      - name: Sign in to NuGet.org (trusted publishing)
+        id: nuget
+        uses: NuGet/login@v1
+        with:
+          # The nuget.org user who created the trusted publishing policy.
+          user: bwi-cocoar
+
       - name: Push to NuGet.org
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
         run: |
           shopt -s nullglob
           for p in "$GITHUB_WORKSPACE"/artifacts/*.nupkg "$GITHUB_WORKSPACE"/artifacts/*.snupkg; do

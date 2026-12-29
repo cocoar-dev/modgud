@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Modgud.Authentication.Domain;
 using Modgud.Authentication.ExtensionMethods;
 using Modgud.Infrastructure.Email;
+using Modgud.Infrastructure.RateLimiting;
 using Modgud.Infrastructure.Realms;
 using Modgud.Authentication.RateLimiting;
 using Modgud.Domain.Realms;
@@ -50,7 +51,8 @@ public static class EmailVerificationEndpoints
         // sends a magic-link from the user list, consuming auto-verifies).
         group.MapPost("send-verification", [Authorize] async (
             IDocumentSession session,
-            IEmailService emailService,
+            IMailDispatchQueue mailQueue,
+            IProofMailBudget mailBudget,
             Modgud.Authentication.Applications.IEmailBrandingResolver emailBranding,
             UserManager<ApplicationUser> userManager,
             IRealmProvisioningService realmSvc,
@@ -59,12 +61,13 @@ public static class EmailVerificationEndpoints
             CancellationToken ct) =>
         {
             const string genericMessage = "If the account exists and the email matches, a verification link was sent.";
+            var responseTime = UniformResponseTime.Start();
 
             var user = await userManager.GetUserAsync(context.User);
 
             if (user is null || !user.IsActive || user.IsDeleted || string.IsNullOrEmpty(user.Email))
             {
-                await AntiTimingDelayAsync();
+                await responseTime.HoldAsync();
                 return Results.Ok(new { Message = genericMessage });
             }
 
@@ -74,7 +77,7 @@ public static class EmailVerificationEndpoints
             var realm = await context.ResolveCurrentRealmAsync(realmSvc, ct);
             if (realm is null)
             {
-                await AntiTimingDelayAsync();
+                await responseTime.HoldAsync();
                 return Results.Ok(new { Message = genericMessage });
             }
 
@@ -82,7 +85,13 @@ public static class EmailVerificationEndpoints
             // verification state.
             if (user.EmailConfirmed)
             {
-                await AntiTimingDelayAsync();
+                await responseTime.HoldAsync();
+                return Results.Ok(new { Message = genericMessage });
+            }
+
+            if (!await mailBudget.AllowAsync(ProofMailKind.Account, ct))
+            {
+                await responseTime.HoldAsync();
                 return Results.Ok(new { Message = genericMessage });
             }
 
@@ -115,7 +124,7 @@ public static class EmailVerificationEndpoints
             // and self-registration verify flows that share /verify-email.
             var verifyUrl = $"{appUrl}/verify-email?type=account&token={encodedToken}";
 
-            await emailService.SendTemplatedEmailAsync(
+            mailQueue.Enqueue(
                 user.Email,
                 EmailTemplate.EmailVerification,
                 await emailBranding.ApplyAsync(new Dictionary<string, string>
@@ -123,7 +132,9 @@ public static class EmailVerificationEndpoints
                     ["DisplayName"] = user.Firstname ?? user.UserName ?? "",
                     ["ActionUrl"] = verifyUrl,
                     ["ExpirationHours"] = EmailVerificationChallenge.ExpirationHours.ToString(),
-                }, ct: ct), ct);
+                }, ct: ct));
+
+            await responseTime.HoldAsync();
 
             return Results.Ok(new { Message = genericMessage });
         })
@@ -199,14 +210,5 @@ public static class EmailVerificationEndpoints
     {
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
         return Convert.ToHexStringLower(bytes);
-    }
-
-    /// <summary>Anti-timing jitter — matches the MagicLink endpoints' helper.</summary>
-    private static async Task AntiTimingDelayAsync()
-    {
-#pragma warning disable CA5394, SCS0005
-        var delayMs = Random.Shared.Next(100, 300);
-#pragma warning restore CA5394, SCS0005
-        await Task.Delay(delayMs);
     }
 }

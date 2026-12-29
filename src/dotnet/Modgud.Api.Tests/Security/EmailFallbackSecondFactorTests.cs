@@ -179,6 +179,7 @@ public partial class EmailFallbackSecondFactorTests : IntegrationTestBase
         var otp = scope.ServiceProvider.GetRequiredService<Modgud.Authentication.Identity.IEmailOtpService>();
         var issued = await otp.RequestNativeOtpAsync(userId, TestContext.Current.CancellationToken);
         Assert.False(issued.IsError, "RequestNativeOtpAsync failed to issue a challenge");
+        await WaitForQueuedMailsAsync();
         return OtpCodeRegex().Match(mail.GetLastEmailTo(address)!.HtmlBody).Groups[1].Value;
     }
 

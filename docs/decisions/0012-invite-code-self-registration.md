@@ -63,7 +63,7 @@ Default stays `JitOnOtp`. Sparse on `ApplicationSettings`; absence inherits real
 
 ### 6. Anti-enumeration — the security invariant
 
-Invalid/used/expired/email-mismatched code → response is **byte-identical** to the `Off`/no-account path: uniform `200` body + 100–300 ms jitter + per-IP rate limit. A failed code never produces a distinct status or message. Proven by a byte-identity test.
+Invalid/used/expired/email-mismatched code → response is **byte-identical** to the `Off`/no-account path: uniform `200` body + a uniform response time (ADR-0019) + per-IP rate limit. A failed code never produces a distinct status or message. Proven by a byte-identity test.
 
 ### 7. Minting — dual-auth (`invite:write` scope OR `invite-code:write` permission)
 
