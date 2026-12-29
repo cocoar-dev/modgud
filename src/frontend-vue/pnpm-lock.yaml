@@ -19,23 +19,23 @@ importers:
         specifier: 5.1.0
         version: 5.1.0
       '@cocoar/vue-data-grid':
-        specifier: 3.0.0
-        version: 3.0.0(@cocoar/vue-localization@3.0.0(vue@3.5.43(typescript@6.0.3)))(@cocoar/vue-ui@3.0.0(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3)))(@js-temporal/polyfill@0.5.1)(vue@3.5.43(typescript@6.0.3))
+        specifier: 5.0.0-beta.28
+        version: 5.0.0-beta.28(@cocoar/vue-localization@5.0.0-beta.28(vue@3.5.43(typescript@6.0.3)))(@cocoar/vue-ui@5.0.0-beta.28(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3)))(@js-temporal/polyfill@0.5.1)(vue@3.5.43(typescript@6.0.3))
       '@cocoar/vue-fragment-parser':
-        specifier: 3.0.0
-        version: 3.0.0(@cocoar/vue-ui@3.0.0(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3)))(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))
+        specifier: 5.0.0-beta.28
+        version: 5.0.0-beta.28(@cocoar/vue-ui@5.0.0-beta.28(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3)))(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))
       '@cocoar/vue-localization':
-        specifier: 3.0.0
-        version: 3.0.0(vue@3.5.43(typescript@6.0.3))
+        specifier: 5.0.0-beta.28
+        version: 5.0.0-beta.28(vue@3.5.43(typescript@6.0.3))
       '@cocoar/vue-page-builder':
-        specifier: 3.0.0
-        version: 3.0.0(@cocoar/vue-localization@3.0.0(vue@3.5.43(typescript@6.0.3)))(@cocoar/vue-script-editor@3.0.0(monaco-editor@0.55.1)(vue@3.5.43(typescript@6.0.3)))(@cocoar/vue-ui@3.0.0(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3)))(monaco-editor@0.55.1)(vue@3.5.43(typescript@6.0.3))
+        specifier: 5.0.0-beta.28
+        version: 5.0.0-beta.28(@cocoar/vue-localization@5.0.0-beta.28(vue@3.5.43(typescript@6.0.3)))(@cocoar/vue-script-editor@5.0.0-beta.28(monaco-editor@0.55.1)(vue@3.5.43(typescript@6.0.3)))(@cocoar/vue-ui@5.0.0-beta.28(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3)))(monaco-editor@0.55.1)(vue@3.5.43(typescript@6.0.3))
       '@cocoar/vue-script-editor':
-        specifier: 3.0.0
-        version: 3.0.0(monaco-editor@0.55.1)(vue@3.5.43(typescript@6.0.3))
+        specifier: 5.0.0-beta.28
+        version: 5.0.0-beta.28(monaco-editor@0.55.1)(vue@3.5.43(typescript@6.0.3))
       '@cocoar/vue-ui':
-        specifier: 3.0.0
-        version: 3.0.0(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))
+        specifier: 5.0.0-beta.28
+        version: 5.0.0-beta.28(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))
       '@fontsource-variable/fraunces':
         specifier: 5.2.9
         version: 5.2.9
@@ -135,18 +135,18 @@ packages:
   '@cocoar/signalarrr@5.1.0':
     resolution: {integrity: sha512-Udftjm3EnUbbGr3B7OO9nWIY0fskBu70YYptKMXa5s0nyvrjgPqZMG4LT92b4xtsPtEzlh3OQqHdbWyWwjL6pw==}
 
-  '@cocoar/vue-data-grid@3.0.0':
-    resolution: {integrity: sha512-Dvz7qYg0+np5wu8O7QrqNtZqigQBL0fxuqMKTlDPPbqUOE2NSuvAEmNMUY5bZ52CAh4Qxc4gqxTmXe+VA7Wc5A==}
+  '@cocoar/vue-data-grid@5.0.0-beta.28':
+    resolution: {integrity: sha512-GMWQAxOonXx2B5ZCEyP2/7CYS70i1BvQ++MrtgIJBmjZdbfRBzaGhyrtdM9zT/PzzbDGFOeYgrS3kma2MneOKA==}
     peerDependencies:
-      '@cocoar/vue-localization': 3.0.0
-      '@cocoar/vue-ui': 3.0.0
+      '@cocoar/vue-localization': 5.0.0-beta.28
+      '@cocoar/vue-ui': 5.0.0-beta.28
       '@js-temporal/polyfill': ^0.5.1
       vue: ^3.5.0
 
-  '@cocoar/vue-fragment-parser@3.0.0':
-    resolution: {integrity: sha512-5p4hSNVq47NR2QyVf3/CUiZmLAGB9p+xqDKBvIqPkdIbDKU3pXvkt/W0oi6SJa6EXEgOFFG9AWxNnSQTTX8kpg==}
+  '@cocoar/vue-fragment-parser@5.0.0-beta.28':
+    resolution: {integrity: sha512-4l7sxlY50gCz3zipOiyMmlbZ05IUhAYU015FolYBYiKTPyQgkOY2IL928Bgq9rvMJGM19wXnlWne/Vsi3gp4tw==}
     peerDependencies:
-      '@cocoar/vue-ui': 3.0.0
+      '@cocoar/vue-ui': 5.0.0-beta.28
       vue: ^3.5.0
       vue-router: ^4.5.0 || ^5.0.0
     peerDependenciesMeta:
@@ -155,28 +155,29 @@ packages:
       vue-router:
         optional: true
 
-  '@cocoar/vue-localization@3.0.0':
-    resolution: {integrity: sha512-f96HJCpUQaFpUguokzwZvN2JeKdvJmFbf7wRk+LnFGI2kwcjPgL8kDd6Jv4ltuKFXVZfP1pl+TogG6S9EIZzng==}
+  '@cocoar/vue-localization@5.0.0-beta.28':
+    resolution: {integrity: sha512-9GGtSdnTSoIv+QLGXQpie0ES5OxM8jxWiZBosUDFYeLuY92fJ9dxXJLdRWqpPPeNOFZJ4VS5iXzGMzUxHY/xng==}
     peerDependencies:
       vue: ^3.5.0
 
-  '@cocoar/vue-page-builder@3.0.0':
-    resolution: {integrity: sha512-OEW7HIQPy2c8ZeelRK+UNZWeem4gLo7IKCEg5/8exWMj3a5SvTcAgCt+yVMlkLrgRevXcRz7uQaUH7/Q0dtprw==}
+  '@cocoar/vue-page-builder@5.0.0-beta.28':
+    resolution: {integrity: sha512-MgDvuQ/RZT8j8hnNemeX9FqhTT0btxXBBUOrak5QL8zFLaVrhMt3zg/g1o2Pkk6lFWtx8p7hTb0/bqnVl89QGw==}
     peerDependencies:
-      '@cocoar/vue-localization': 3.0.0
-      '@cocoar/vue-script-editor': 3.0.0
-      '@cocoar/vue-ui': 3.0.0
+      '@cocoar/vue-localization': 5.0.0-beta.28
+      '@cocoar/vue-script-editor': 5.0.0-beta.28
+      '@cocoar/vue-ui': 5.0.0-beta.28
       monaco-editor: ^0.55.1
       vue: ^3.5.0
 
-  '@cocoar/vue-script-editor@3.0.0':
-    resolution: {integrity: sha512-UybaViYT6afL2cbkMYVVDoEk6x6PHXLZwVr3KSmIiaZoj7nGW1f5CtAXrFkRD6IISNha4IzWPYFkYaqvnUSr0A==}
+  '@cocoar/vue-script-editor@5.0.0-beta.28':
+    resolution: {integrity: sha512-MeVYc4Wfp+harTCMCnic13p2rGgDCFGLO5Te/48zgXfwc+y6txNLbXsRkhz2dDHx8lJNwrXbdpr/bPqffWgG7w==}
     peerDependencies:
       monaco-editor: ^0.55.1
       vue: ^3.5.0
 
-  '@cocoar/vue-ui@3.0.0':
-    resolution: {integrity: sha512-LWqJNAlvdDwGI1GWwIqvpTSG3DJLwJeaVWbeqsPMQJzOM3etVcFjmS/HH9u0Y6KkBD2q8ENn6Z6Gc9IyMA4d9g==}
+  '@cocoar/vue-ui@5.0.0-beta.28':
+    resolution: {integrity: sha512-LyzEuYHViPUMNerSxT7kymnQ/k6C3OZI4Hw+Qy/CD3npBU19sz9Pw1XRM2YJ16ZyjuqAsQtxAMt9rZ3PopjZOw==}
+    hasBin: true
     peerDependencies:
       vue: ^3.5.0
       vue-router: ^4.5.0 || ^5.0.0
@@ -199,8 +200,8 @@ packages:
   '@endo/env-options@1.1.11':
     resolution: {integrity: sha512-p9OnAPsdqoX4YJsE98e3NBVhIr2iW9gNZxHhAI2/Ul5TdRfoOViItzHzTqrgUVopw6XxA1u1uS6CykLMDUxarA==}
 
-  '@endo/immutable-arraybuffer@1.1.2':
-    resolution: {integrity: sha512-u+NaYB2aqEugQ3u7w3c5QNkPogf8q/xGgsPaqdY6pUiGWtYiTiFspKFcha6+oeZhWXWQ23rf0KrUq0kfuzqYyQ==}
+  '@endo/immutable-arraybuffer@2.0.1':
+    resolution: {integrity: sha512-ocltySiYlxLHggOJl//spjS604xuy1D9zvtH8PSK7h37kzn+8JmPOVrMRaGnKHs7RaXbAyVNUTqaPnny6sfc6Q==}
 
   '@fontsource-variable/fraunces@5.2.9':
     resolution: {integrity: sha512-Y6IjunlN9Ni723np+GIgAaKzCDBrPRrqNi01TZxHs5wtHYROWFM9W6yiT+/gGwSjWIRD18oX17kD/BRWekc/Lw==}
@@ -213,6 +214,9 @@ packages:
 
   '@fontsource/inter@5.3.0':
     resolution: {integrity: sha512-RofMylZmjlJEfELXeNHFWBRcSs75rGU/6bV2S2jfnvv/3rPXPGe0LgUJTklcHZ9lM4OZmAVFhcJPnACfb91A3g==}
+
+  '@fontsource/onest@5.3.2':
+    resolution: {integrity: sha512-71KtKtNMC+9uKX7A6y4pOnfO9SKfiIb7zpOpTFme1ZnTo3V2kxgMrsw990kAogutUBUqW0kntA59ruDl/0z2pw==}
 
   '@fontsource/poppins@5.3.0':
     resolution: {integrity: sha512-cms1nM7U6SN8epIV1WMVOV8VsA645aSm3wHfzIQnkk188U341ThbJGSl2Sv54V29gnDbT2arMPfLzvVIIVCceQ==}
@@ -1002,8 +1006,8 @@ packages:
   scule@1.3.0:
     resolution: {integrity: sha512-6FtHJEvt+pVMIB9IBY+IcCJ6Z5f1iQnytgyfKMhDKgmzYG+TeH/wx1y3l27rshSbLiSanrR9ffZDrEsmjlQF2g==}
 
-  ses@2.2.0:
-    resolution: {integrity: sha512-mXZfO9O2bhE9E3INX5Dbqq+eo1Dj6Yeo+r7jas7GYTXRS6fzcZFYf0UbSHcXO7xJuPbhztBskSuSqJLMMoYMVQ==}
+  ses@2.4.1:
+    resolution: {integrity: sha512-GEVWpqSeS8FBrJCxzLLhyO9A+XbOtqllBi55DCv0EwKvWd4agw2IQm9MPwIO1BqTvwTeqwkC34IScCkVqguN6g==}
 
   set-cookie-parser@2.7.2:
     resolution: {integrity: sha512-oeM1lpU/UvhTxw+g3cIfxXHyJRc/uidd3yK1P242gzHds0udQBYzs3y8j4gCCW+ZJ7ad0yctld8RYO+bdurlvw==}
@@ -1229,47 +1233,48 @@ snapshots:
       - encoding
       - utf-8-validate
 
-  '@cocoar/vue-data-grid@3.0.0(@cocoar/vue-localization@3.0.0(vue@3.5.43(typescript@6.0.3)))(@cocoar/vue-ui@3.0.0(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3)))(@js-temporal/polyfill@0.5.1)(vue@3.5.43(typescript@6.0.3))':
+  '@cocoar/vue-data-grid@5.0.0-beta.28(@cocoar/vue-localization@5.0.0-beta.28(vue@3.5.43(typescript@6.0.3)))(@cocoar/vue-ui@5.0.0-beta.28(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3)))(@js-temporal/polyfill@0.5.1)(vue@3.5.43(typescript@6.0.3))':
     dependencies:
-      '@cocoar/vue-localization': 3.0.0(vue@3.5.43(typescript@6.0.3))
-      '@cocoar/vue-ui': 3.0.0(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))
+      '@cocoar/vue-localization': 5.0.0-beta.28(vue@3.5.43(typescript@6.0.3))
+      '@cocoar/vue-ui': 5.0.0-beta.28(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))
       '@js-temporal/polyfill': 0.5.1
       ag-grid-community: 35.0.0
       ag-grid-vue3: 35.0.0(vue@3.5.43(typescript@6.0.3))
       vue: 3.5.43(typescript@6.0.3)
 
-  '@cocoar/vue-fragment-parser@3.0.0(@cocoar/vue-ui@3.0.0(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3)))(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))':
+  '@cocoar/vue-fragment-parser@5.0.0-beta.28(@cocoar/vue-ui@5.0.0-beta.28(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3)))(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))':
     dependencies:
       path-to-regexp: 8.4.2
       vue: 3.5.43(typescript@6.0.3)
     optionalDependencies:
-      '@cocoar/vue-ui': 3.0.0(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))
+      '@cocoar/vue-ui': 5.0.0-beta.28(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))
       vue-router: 5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3))
 
-  '@cocoar/vue-localization@3.0.0(vue@3.5.43(typescript@6.0.3))':
+  '@cocoar/vue-localization@5.0.0-beta.28(vue@3.5.43(typescript@6.0.3))':
     dependencies:
       vue: 3.5.43(typescript@6.0.3)
 
-  '@cocoar/vue-page-builder@3.0.0(@cocoar/vue-localization@3.0.0(vue@3.5.43(typescript@6.0.3)))(@cocoar/vue-script-editor@3.0.0(monaco-editor@0.55.1)(vue@3.5.43(typescript@6.0.3)))(@cocoar/vue-ui@3.0.0(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3)))(monaco-editor@0.55.1)(vue@3.5.43(typescript@6.0.3))':
+  '@cocoar/vue-page-builder@5.0.0-beta.28(@cocoar/vue-localization@5.0.0-beta.28(vue@3.5.43(typescript@6.0.3)))(@cocoar/vue-script-editor@5.0.0-beta.28(monaco-editor@0.55.1)(vue@3.5.43(typescript@6.0.3)))(@cocoar/vue-ui@5.0.0-beta.28(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3)))(monaco-editor@0.55.1)(vue@3.5.43(typescript@6.0.3))':
     dependencies:
-      '@cocoar/vue-localization': 3.0.0(vue@3.5.43(typescript@6.0.3))
-      '@cocoar/vue-script-editor': 3.0.0(monaco-editor@0.55.1)(vue@3.5.43(typescript@6.0.3))
-      '@cocoar/vue-ui': 3.0.0(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))
+      '@cocoar/vue-localization': 5.0.0-beta.28(vue@3.5.43(typescript@6.0.3))
+      '@cocoar/vue-script-editor': 5.0.0-beta.28(monaco-editor@0.55.1)(vue@3.5.43(typescript@6.0.3))
+      '@cocoar/vue-ui': 5.0.0-beta.28(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))
       '@js-temporal/polyfill': 0.5.1
       monaco-editor: 0.55.1
-      ses: 2.2.0
+      ses: 2.4.1
       vue: 3.5.43(typescript@6.0.3)
 
-  '@cocoar/vue-script-editor@3.0.0(monaco-editor@0.55.1)(vue@3.5.43(typescript@6.0.3))':
+  '@cocoar/vue-script-editor@5.0.0-beta.28(monaco-editor@0.55.1)(vue@3.5.43(typescript@6.0.3))':
     dependencies:
       monaco-editor: 0.55.1
       vue: 3.5.43(typescript@6.0.3)
 
-  '@cocoar/vue-ui@3.0.0(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))':
+  '@cocoar/vue-ui@5.0.0-beta.28(vue-router@5.1.0(@vue/compiler-sfc@3.5.43)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(vite@8.3.7(@types/node@25.6.0)(jiti@2.7.0)(yaml@2.9.0))(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))':
     dependencies:
-      '@cocoar/vue-localization': 3.0.0(vue@3.5.43(typescript@6.0.3))
+      '@cocoar/vue-localization': 5.0.0-beta.28(vue@3.5.43(typescript@6.0.3))
       '@fontsource/cascadia-code': 5.3.0
       '@fontsource/inter': 5.3.0
+      '@fontsource/onest': 5.3.2
       '@fontsource/poppins': 5.3.0
       '@js-temporal/polyfill': 0.5.1
       '@maskito/core': 5.3.1
@@ -1300,7 +1305,7 @@ snapshots:
 
   '@endo/env-options@1.1.11': {}
 
-  '@endo/immutable-arraybuffer@1.1.2': {}
+  '@endo/immutable-arraybuffer@2.0.1': {}
 
   '@fontsource-variable/fraunces@5.2.9': {}
 
@@ -1309,6 +1314,8 @@ snapshots:
   '@fontsource/cascadia-code@5.3.0': {}
 
   '@fontsource/inter@5.3.0': {}
+
+  '@fontsource/onest@5.3.2': {}
 
   '@fontsource/poppins@5.3.0': {}
 
@@ -2052,11 +2059,11 @@ snapshots:
 
   scule@1.3.0: {}
 
-  ses@2.2.0:
+  ses@2.4.1:
     dependencies:
       '@endo/cache-map': 1.1.0
       '@endo/env-options': 1.1.11
-      '@endo/immutable-arraybuffer': 1.1.2
+      '@endo/immutable-arraybuffer': 2.0.1
 
   set-cookie-parser@2.7.2: {}
 

@@ -8,7 +8,7 @@ import { adminNavigation, adminLandingPath, canSeeAdminItem } from '../src/route
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (specifier === '@/composables/useHttpClient')
-      return { url: 'data:text/javascript,export const useHttpClient=()=>({});', shortCircuit: true }
+      return next(new URL('../src/composables/useHttpClient.ts', import.meta.url).href, context)
     if (specifier === '@/composables/useSignalR')
       return { url: 'data:text/javascript,export const useSignalR=()=>({});', shortCircuit: true }
     return next(specifier, context)

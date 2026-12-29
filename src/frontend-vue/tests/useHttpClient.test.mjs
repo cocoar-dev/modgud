@@ -234,3 +234,25 @@ test('MFA POST400 still rejects locally and a later successful POST returns norm
   t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ Message: 'Login successful' })))
   assert.deepEqual(await useHttpClient('/api/account/mfa/login').post({}), { Message: 'Login successful' })
 })
+
+test('withTimeout gives up on a request without an answer, on every client made from it', async (t) => {
+  t.mock.method(globalThis, 'fetch', (_url, { signal }) => new Promise((_resolve, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason))
+  }))
+  const http = useHttpClient('/api/x').withTimeout(20).addPath('y').setQueryParameter('a', 'b')
+    .setOptionalQueryParameter('c', null)
+  // AbortSignal.timeout does not keep Node alive by itself.
+  const keepAlive = setTimeout(() => {}, 5_000)
+  await assert.rejects(http.get(), (error) => {
+    assert.ok(!(error instanceof HttpClientError))
+    assert.equal(error.name, 'TimeoutError')
+    return true
+  })
+  clearTimeout(keepAlive)
+})
+
+test('without withTimeout a request carries no abort signal', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 204 }))
+  await useHttpClient('/api/x').get()
+  assert.equal(fetch.mock.calls[0].arguments[1].signal, undefined)
+})

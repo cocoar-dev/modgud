@@ -10,6 +10,9 @@ import { useHttpClient } from '@/composables/useHttpClient'
 // (which would silently drop it as an unknown route).
 const NON_SPA_PREFIXES = ['/docs/', '/docs', '/connect/', '/connect']
 
+// The user is signed in and waits for the next page: a slow answer must not hold them here.
+const DELETION_STATUS_TIMEOUT_MS = 5_000
+
 // Open-redirect guard: a redirect target has to be a same-origin path,
 // i.e. a string starting with a single '/'. Anything starting with '//',
 // 'http:', 'https:', a scheme, or a backslash could send the user to an
@@ -27,16 +30,35 @@ export function isSameOriginPath(value: unknown): value is string {
 }
 
 /**
+ * Leaves the SPA for `url`. The promise stays pending while the browser loads the next page,
+ * so whatever waits for it (a button, a page action) stays busy and cannot send twice. It
+ * resolves only when the user comes back to this page from the browser's back/forward cache.
+ */
+export function leavePage(url: string): Promise<void> {
+  const returned = new Promise<void>((resolve) => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      window.removeEventListener('pageshow', onPageShow)
+      resolve()
+    }
+    window.addEventListener('pageshow', onPageShow)
+  })
+  window.location.assign(url)
+  return returned
+}
+
+/**
  * Shared post-login continuation. Every flow that establishes the session
  * cookie (password, TOTP, email-OTP, passkey, magic-link, external IdP, …)
  * must finish through here so a pending `?redirect=` — typically the
  * /connect/authorize continuation of a client app's OIDC flow — is honored
- * instead of stranding the user on the dashboard.
+ * instead of stranding the user on the dashboard. Await it: it stays pending until the
+ * page is left (see leavePage).
  */
 export function useLoginRedirect() {
   const route = useRoute()
   const router = useRouter()
-  const gdprHttp = useHttpClient('/api/auth')
+  const gdprHttp = useHttpClient('/api/auth').withTimeout(DELETION_STATUS_TIMEOUT_MS)
 
   // Redirect target after login. Set as ?redirect= by the router guard, the
   // cookie handler's login challenge (ReturnUrlParameter = "redirect"), or a
@@ -62,15 +84,15 @@ export function useLoginRedirect() {
       const status = await gdprHttp.addPath('deletion-status')
         .get<{ IsPending: boolean; Initiator?: string | null }>()
       if (status?.IsPending && status.Initiator === 'SelfService') {
-        router.push({ path: '/deletion-pending', query: { redirect: target } })
+        await router.push({ path: '/deletion-pending', query: { redirect: target } })
         return
       }
     } catch { /* status unavailable — never block the login on it */ }
 
     if (NON_SPA_PREFIXES.some((p) => target === p || target.startsWith(p + '/') || target.startsWith(p + '?'))) {
-      window.location.assign(target)
+      await leavePage(target)
     } else {
-      router.push(target)
+      await router.push(target)
     }
   }
 

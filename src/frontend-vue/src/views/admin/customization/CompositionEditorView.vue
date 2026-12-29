@@ -215,7 +215,6 @@ watch([compositionId, requestedVersion], () => load(requestedVersion.value), { i
       :config="pageConfig"
       :composition-repository="repository"
       composition-management="consume"
-      authoring-mode="code"
       :preview-context="previewContext"
       :preview-locale="authPageLocale(language)"
       :preview-theme="previewTheme"

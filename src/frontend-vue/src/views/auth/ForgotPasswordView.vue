@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, provide, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useHttpClient, HttpClientError } from '@/composables/useHttpClient'
+import { useHttpClient, HttpClientError, SIGN_IN_TIMEOUT_MS } from '@/composables/useHttpClient'
 import { isSameOriginPath } from '@/composables/useLoginRedirect'
 import { useAppConfigStore } from '@/stores/appconfig.store'
 import { useI18n, useLocalization } from '@cocoar/vue-localization'
@@ -52,7 +52,7 @@ async function toggleLanguage() {
   localStorage.setItem('language', next)
 }
 
-const http = useHttpClient('/api/account')
+const http = useHttpClient('/api/account').withTimeout(SIGN_IN_TIMEOUT_MS)
 
 const userName = ref('')
 const submitting = ref(false)

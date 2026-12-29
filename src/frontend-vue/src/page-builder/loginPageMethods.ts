@@ -1,4 +1,4 @@
-import type { PageNode } from '@cocoar/vue-page-builder'
+import { readElementQuickProperties, type PageNode } from '@cocoar/vue-page-builder'
 
 /** A sign-in method and the host actions a login page needs to offer it. */
 export const LOGIN_METHOD_ACTIONS = {
@@ -10,11 +10,27 @@ export const LOGIN_METHOD_ACTIONS = {
 
 export type LoginMethod = keyof typeof LOGIN_METHOD_ACTIONS
 
+/**
+ * The host action a page element triggers. The properties panel keeps it in the element's
+ * code, where it wins over `props.action`; older documents and the built-in ones have it
+ * in `props`. An action that only an author's own code assigns is not visible here.
+ */
+export function pageNodeAction(node: unknown): string | undefined {
+  if (!node || typeof node !== 'object') return undefined
+  const n = node as { props?: { action?: unknown }, elementCode?: unknown }
+  const panel = typeof n.elementCode === 'string'
+    ? readElementQuickProperties(n.elementCode)['props.action']
+    : undefined
+  const action = panel ?? n.props?.action
+  return typeof action === 'string' ? action : undefined
+}
+
 function collectActions(node: unknown, into: Set<string>) {
   if (!node || typeof node !== 'object') return
-  const n = node as { props?: { action?: unknown }, children?: unknown }
-  if (typeof n.props?.action === 'string') into.add(n.props.action)
-  if (Array.isArray(n.children)) for (const child of n.children) collectActions(child, into)
+  const action = pageNodeAction(node)
+  if (action) into.add(action)
+  const { children } = node as { children?: unknown }
+  if (Array.isArray(children)) for (const child of children) collectActions(child, into)
 }
 
 /**

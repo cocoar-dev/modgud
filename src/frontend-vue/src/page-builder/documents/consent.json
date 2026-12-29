@@ -198,12 +198,6 @@
                 "operator": "equals",
                 "value": "submitting",
                 "path": "runtime.viewState"
-              },
-              {
-                "source": "context",
-                "operator": "equals",
-                "value": "error",
-                "path": "runtime.viewState"
               }
             ]
           },
