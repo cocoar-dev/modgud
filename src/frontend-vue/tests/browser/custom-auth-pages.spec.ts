@@ -182,7 +182,7 @@ test('fixed login: credentials the browser still holds back do not block the but
   await secret.evaluate((input) => {
     const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules])
     const autofill = rules.find((rule): rule is CSSStyleRule =>
-      rule instanceof CSSStyleRule && rule.selectorText.includes(':autofill') && rule.style.animationName !== '')
+      rule instanceof CSSStyleRule && rule.selectorText.includes(':autofill') && rule.style.animationName.startsWith('login-autofilled'))
     input.dispatchEvent(new AnimationEvent('animationstart', { animationName: autofill?.style.animationName, bubbles: true }))
   })
   await expect(button(page, 'Sign in')).toBeEnabled()
