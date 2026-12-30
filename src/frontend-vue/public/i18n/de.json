@@ -67,6 +67,10 @@
     }
   },
   "auth": {
+    "legal": {
+      "privacy": "Datenschutz",
+      "terms": "Nutzungsbedingungen"
+    },
     "registration": {
       "notAvailable": "Die Registrierung ist nicht verfügbar."
     },
