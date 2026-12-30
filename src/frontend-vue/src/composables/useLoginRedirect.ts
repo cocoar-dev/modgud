@@ -30,11 +30,13 @@ export function isSameOriginPath(value: unknown): value is string {
 }
 
 /**
- * Leaves the SPA for `url`. The promise stays pending while the browser loads the next page,
+ * Leaves the SPA for `path`, which has to pass isSameOriginPath: the page a user lands on after
+ * signing in never lies on another host. The promise stays pending while the browser loads the next page,
  * so whatever waits for it (a button, a page action) stays busy and cannot send twice. It
  * resolves only when the user comes back to this page from the browser's back/forward cache.
  */
-export function leavePage(url: string): Promise<void> {
+export async function leavePage(path: string): Promise<void> {
+  if (!isSameOriginPath(path)) throw new Error('The next page has to be a path of this site.')
   const returned = new Promise<void>((resolve) => {
     const onPageShow = (event: PageTransitionEvent) => {
       if (!event.persisted) return
@@ -43,8 +45,8 @@ export function leavePage(url: string): Promise<void> {
     }
     window.addEventListener('pageshow', onPageShow)
   })
-  window.location.assign(url)
-  return returned
+  window.location.assign(`${window.location.origin}${path}`)
+  await returned
 }
 
 /**
