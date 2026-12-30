@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -63,11 +64,11 @@ public static partial class PageDocumentValidator
         ],
     };
 
-    public static bool Validate(string slug, string schema, out string error)
+    public static bool Validate(string slug, string schema, [NotNullWhen(false)] out PageDocumentError? error)
     {
         if (!Slots.Contains(slug))
         {
-            error = $"Unsupported page slot '{slug}'.";
+            error = new("Page.Slot", $"Unsupported page slot '{slug}'.") { Value = slug };
             return false;
         }
 
@@ -84,7 +85,7 @@ public static partial class PageDocumentValidator
                 || !StringProperty(root, "type", out var rootType)
                 || rootType != "page")
             {
-                error = "Root node must be an object with type 'page'.";
+                error = new("Page.Malformed", "Root node must be an object with type 'page'.");
                 return false;
             }
             // B10-PA05 — TryGetInt32 throws on a non-number value instead of returning false.
@@ -93,45 +94,67 @@ public static partial class PageDocumentValidator
                 || !version.TryGetInt32(out var schemaVersion)
                 || schemaVersion is < MinimumSchemaVersion or > CurrentSchemaVersion)
             {
-                error = $"Page schemaVersion must be between {MinimumSchemaVersion} and {CurrentSchemaVersion}.";
+                error = new("Page.SchemaVersion", $"Page schemaVersion must be between {MinimumSchemaVersion} and {CurrentSchemaVersion}.");
                 return false;
             }
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var nodeCount = 0;
-            var validationError = string.Empty;
+            PageDocumentError? failure = null;
 
             bool Walk(JsonElement node, int depth)
             {
-                if (depth > MaxDepth) { validationError = $"Document exceeds maximum depth {MaxDepth}."; return false; }
-                if (++nodeCount > MaxNodes) { validationError = $"Document exceeds maximum node count {MaxNodes}."; return false; }
-                if (node.ValueKind != JsonValueKind.Object) { validationError = "Every node must be an object."; return false; }
-                if (!StringProperty(node, "id", out var id) || string.IsNullOrWhiteSpace(id))
-                { validationError = "Every node needs a non-empty id."; return false; }
-                if (!ids.Add(id)) { validationError = $"Duplicate node id '{id}'."; return false; }
-                if (!StringProperty(node, "type", out var type) || !ElementTypes.Contains(type))
-                { validationError = $"Node '{id}' uses a disallowed type."; return false; }
-                if (depth > 0 && type == "page") { validationError = "Only the root may have type 'page'."; return false; }
+                if (node.ValueKind != JsonValueKind.Object)
+                {
+                    failure = new("Page.Malformed", "Every node must be an object.");
+                    return false;
+                }
+                StringProperty(node, "id", out var id);
+                StringProperty(node, "type", out var type);
+                StringProperty(node, "name", out var name);
 
-                if (node.TryGetProperty("name", out var nameElement)
-                    && nameElement.ValueKind == JsonValueKind.String
-                    && nameElement.GetString() is "__proto__" or "prototype" or "constructor")
-                { validationError = $"Node '{id}' uses an unsafe field name."; return false; }
+                bool Reject(string code, string message, string? value = null)
+                {
+                    failure = new(code, message)
+                    {
+                        ElementId = id.Length > 0 ? id : null,
+                        ElementName = name.Length > 0 ? name : null,
+                        ElementType = type.Length > 0 ? type : null,
+                        Value = value,
+                    };
+                    return false;
+                }
+
+                if (depth > MaxDepth)
+                    return Reject("Page.TooDeep", $"Document exceeds maximum depth {MaxDepth}.", $"{MaxDepth}");
+                if (++nodeCount > MaxNodes)
+                    return Reject("Page.TooManyElements", $"Document exceeds maximum node count {MaxNodes}.", $"{MaxNodes}");
+                if (string.IsNullOrWhiteSpace(id))
+                    return Reject("Page.Malformed", "Every node needs a non-empty id.");
+                if (!ids.Add(id))
+                    return Reject("Page.DuplicateId", $"Duplicate node id '{id}'.");
+                if (!ElementTypes.Contains(type))
+                    return Reject("Page.ElementType", $"Node '{id}' uses a disallowed type.", type);
+                if (depth > 0 && type == "page")
+                    return Reject("Page.Malformed", "Only the root may have type 'page'.");
+
+                if (name is "__proto__" or "prototype" or "constructor")
+                    return Reject("Page.UnsafeName", $"Node '{id}' uses an unsafe field name.", name);
 
                 if (node.TryGetProperty("elementCode", out var elementCode)
                     && (elementCode.ValueKind != JsonValueKind.String
                         || elementCode.GetString()!.Length > MaxCodeLength))
-                { validationError = $"Node '{id}' has invalid or oversized Element Code."; return false; }
+                    return Reject("Page.ElementCode", $"Node '{id}' has invalid or oversized Element Code.", $"{MaxCodeLength}");
                 foreach (var pageCode in depth == 0 ? PageCodeProperties : [])
                 {
                     if (node.TryGetProperty(pageCode, out var code)
                         && (code.ValueKind != JsonValueKind.String || code.GetString()!.Length > MaxCodeLength))
-                    { validationError = $"Page code '{pageCode}' is invalid or oversized."; return false; }
+                        return Reject("Page.PageCode", $"Page code '{pageCode}' is invalid or oversized.", $"{MaxCodeLength}");
                 }
 
                 var hasProps = node.TryGetProperty("props", out var props);
                 if (hasProps && props.ValueKind != JsonValueKind.Object)
-                { validationError = $"Node '{id}' props must be an object."; return false; }
+                    return Reject("Page.Malformed", $"Node '{id}' props must be an object.");
 
                 // What the page runs with: a value set in the properties panel lives in the
                 // Element Code and wins over the same property in props.
@@ -141,7 +164,7 @@ public static partial class PageDocumentValidator
 
                 if (Effective("action", out var action) && action.ValueKind == JsonValueKind.String
                     && !Actions[slug].Contains(action.GetString()!))
-                { validationError = $"Node '{id}' references disallowed action '{action.GetString()}'."; return false; }
+                    return Reject("Page.Action", $"Node '{id}' references disallowed action '{action.GetString()}'.", action.GetString());
                 if (type == "repeat")
                 {
                     // schemaVersion 6 renamed this to contextPath. Accept the new
@@ -149,19 +172,22 @@ public static partial class PageDocumentValidator
                     // package's own migration: it skips when the new key is already
                     // present. Documents authored before the rename are still
                     // submittable because MinimumSchemaVersion is unchanged.
-                    if (!(Effective("contextPath", out var source) && source.ValueKind == JsonValueKind.String)
-                        && !(Effective("source", out source) && source.ValueKind == JsonValueKind.String)
-                        || slug switch
+                    var hasSource =
+                        (Effective("contextPath", out var source) && source.ValueKind == JsonValueKind.String)
+                        || (Effective("source", out source) && source.ValueKind == JsonValueKind.String);
+                    if (!hasSource || string.IsNullOrWhiteSpace(source.GetString()))
+                        return Reject("Page.RepeatSourceMissing", $"Node '{id}' has no repeat source.");
+                    if (slug switch
                         {
                             "login" => source.GetString() != "auth.externalProviders",
                             "consent" => source.GetString() != "consent.requestedScopes",
                             _ => true,
                         })
-                    { validationError = $"Node '{id}' references a disallowed repeat source."; return false; }
+                        return Reject("Page.RepeatSource", $"Node '{id}' references a disallowed repeat source.", source.GetString());
                     if (Effective("maxItems", out var maxItems)
                         && (maxItems.ValueKind != JsonValueKind.Number
                             || !maxItems.TryGetInt32(out var max) || max is < 1 or > 100))
-                    { validationError = $"Node '{id}' repeat maxItems must be between 1 and 100."; return false; }
+                        return Reject("Page.RepeatMaxItems", $"Node '{id}' repeat maxItems must be between 1 and 100.");
                 }
                 if (hasProps)
                 {
@@ -169,17 +195,17 @@ public static partial class PageDocumentValidator
                     {
                         if (!StringProperty(props, "html", out var html)
                             || html.Length > MaxVisualHtmlLength)
-                        { validationError = $"Node '{id}' visual HTML is missing or exceeds {MaxVisualHtmlLength} characters."; return false; }
+                            return Reject("Page.VisualHtml", $"Node '{id}' visual HTML is missing or exceeds {MaxVisualHtmlLength} characters.", $"{MaxVisualHtmlLength}");
                         if (props.TryGetProperty("css", out var css)
                             && (css.ValueKind != JsonValueKind.String
                                 || css.GetString()!.Length > MaxVisualCssLength))
-                        { validationError = $"Node '{id}' visual CSS exceeds {MaxVisualCssLength} characters."; return false; }
+                            return Reject("Page.VisualCss", $"Node '{id}' visual CSS exceeds {MaxVisualCssLength} characters.", $"{MaxVisualCssLength}");
                     }
                 }
 
                 if (!node.TryGetProperty("children", out var children)) return true;
                 if (children.ValueKind != JsonValueKind.Array)
-                { validationError = $"Node '{id}' children must be an array."; return false; }
+                    return Reject("Page.Malformed", $"Node '{id}' children must be an array.");
                 foreach (var child in children.EnumerateArray())
                 {
                     if (!Walk(child, depth + 1)) return false;
@@ -189,19 +215,19 @@ public static partial class PageDocumentValidator
 
             if (!Walk(root, 0))
             {
-                error = validationError;
+                error = failure!;
                 return false;
             }
             // B10-PA03 — consent pages need no document-owned unverified-client warning: the
             // consent host renders it above every custom page, where a document cannot reword,
             // restyle or hide it.
 
-            error = string.Empty;
+            error = null;
             return true;
         }
         catch (JsonException ex)
         {
-            error = $"Schema is not valid JSON: {ex.Message}";
+            error = new("Page.Malformed", $"Schema is not valid JSON: {ex.Message}");
             return false;
         }
     }

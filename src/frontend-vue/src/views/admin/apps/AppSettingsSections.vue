@@ -770,16 +770,14 @@ function keepSettingsVersion<T>(write: () => Promise<T>): Promise<T> {
   return props.keepSettingsVersion ? props.keepSettingsVersion(write) as Promise<T> : write()
 }
 
-function appPagesApi() {
-  return props.applicationId ? useAppPagesApi(props.applicationId) : null
-}
+const appPagesApi = useAppPagesApi()
 
 async function loadAppPages() {
-  const client = appPagesApi()
-  if (!client || !appConfig.config.Features.PageBuilder) return
+  const { applicationId } = props
+  if (!applicationId || !appConfig.config.Features.PageBuilder) return
   try {
     // Listing may store the settings document (slot migration), as setting the active page does.
-    const { Slots } = await keepSettingsVersion(() => client.listSlots())
+    const { Slots } = await keepSettingsVersion(() => appPagesApi.listSlots(applicationId))
     const bySlug = new Map(Slots.map((s) => [s.Slug, s]))
     for (const m of PAGE_SLOT_META) {
       appSlots[m.slug] = bySlug.get(m.slug)
@@ -803,15 +801,15 @@ function appActiveOptions(slot: AppSlotDto) {
 }
 
 async function setAppActive(slug: string, value: string | null) {
-  const client = appPagesApi()
-  if (!client) return
+  const { applicationId } = props
+  if (!applicationId) return
   pagesBusy.value = true
   pagesError.value = null
   try {
     await keepSettingsVersion(() => {
-      if (value === 'inherit' || value === null) return client.setActive(slug, true, null)
-      if (value === APP_BUILT_IN) return client.setActive(slug, false, null)
-      return client.setActive(slug, false, value)
+      if (value === 'inherit' || value === null) return appPagesApi.setActive(applicationId, slug, true, null)
+      if (value === APP_BUILT_IN) return appPagesApi.setActive(applicationId, slug, false, null)
+      return appPagesApi.setActive(applicationId, slug, false, value)
     })
     await loadAppPages()
   } catch (e: any) { pagesError.value = e?.message ?? String(e) } finally { pagesBusy.value = false }

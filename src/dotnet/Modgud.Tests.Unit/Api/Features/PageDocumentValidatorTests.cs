@@ -12,7 +12,7 @@ public class PageDocumentValidatorTests
     public void Login_RejectsNonNumberIntegersWithoutThrowing(string schema)
     {
         Assert.False(PageDocumentValidator.Validate("login", schema, out var error));
-        Assert.False(string.IsNullOrEmpty(error));
+        Assert.False(string.IsNullOrEmpty(error.Message));
     }
 
     [Fact]
@@ -30,7 +30,7 @@ public class PageDocumentValidatorTests
         }
         """;
 
-        Assert.True(PageDocumentValidator.Validate("login", schema, out var error), error);
+        Assert.True(PageDocumentValidator.Validate("login", schema, out var error), error?.Message);
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public class PageDocumentValidatorTests
         ]}
         """;
 
-        Assert.True(PageDocumentValidator.Validate("login", schema, out var error), error);
+        Assert.True(PageDocumentValidator.Validate("login", schema, out var error), error?.Message);
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public class PageDocumentValidatorTests
         }
         """;
 
-        Assert.True(PageDocumentValidator.Validate("login", schema, out var error), error);
+        Assert.True(PageDocumentValidator.Validate("login", schema, out var error), error?.Message);
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class PageDocumentValidatorTests
         }
         """;
 
-        Assert.True(PageDocumentValidator.Validate("login", schema, out var error), error);
+        Assert.True(PageDocumentValidator.Validate("login", schema, out var error), error?.Message);
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public class PageDocumentValidatorTests
             StringComparison.Ordinal);
 
         Assert.False(PageDocumentValidator.Validate("login", schema, out var error));
-        Assert.Contains("visual HTML", error);
+        Assert.Contains("visual HTML", error.Message);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public class PageDocumentValidatorTests
         """;
 
         Assert.False(PageDocumentValidator.Validate("login", schema, out var error));
-        Assert.Contains("disallowed action", error);
+        Assert.Contains("disallowed action", error.Message);
     }
 
     /// <summary>
@@ -133,7 +133,7 @@ public class PageDocumentValidatorTests
         ]}
         """;
 
-        Assert.True(PageDocumentValidator.Validate("consent", withoutWarning, out var error), error);
+        Assert.True(PageDocumentValidator.Validate("consent", withoutWarning, out var error), error?.Message);
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public class PageDocumentValidatorTests
         ]}
         """;
 
-        Assert.True(PageDocumentValidator.Validate("consent", schema, out var error), error);
+        Assert.True(PageDocumentValidator.Validate("consent", schema, out var error), error?.Message);
     }
 
     [Fact]
@@ -172,7 +172,7 @@ public class PageDocumentValidatorTests
         ]}
         """;
 
-        Assert.True(PageDocumentValidator.Validate("consent", schema, out var error), error);
+        Assert.True(PageDocumentValidator.Validate("consent", schema, out var error), error?.Message);
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public class PageDocumentValidatorTests
         ]}
         """;
 
-        Assert.True(PageDocumentValidator.Validate("login", schema, out var error), error);
+        Assert.True(PageDocumentValidator.Validate("login", schema, out var error), error?.Message);
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public class PageDocumentValidatorTests
         """;
 
         Assert.False(PageDocumentValidator.Validate("login", schema, out var error));
-        Assert.Contains("repeat source", error, StringComparison.Ordinal);
+        Assert.Contains("repeat source", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public class PageDocumentValidatorTests
         """;
 
         Assert.False(PageDocumentValidator.Validate("login", schema, out var error));
-        Assert.Contains("schemaVersion", error, StringComparison.Ordinal);
+        Assert.Contains("schemaVersion", error.Message, StringComparison.Ordinal);
     }
 
     // ── Values set in the Page Builder's properties panel (5.0 on) live in Element Code ──
@@ -263,7 +263,7 @@ public class PageDocumentValidatorTests
     {
         var schema = PageWith("repeat", """{"contextPath":""}""", PanelCode(PanelProviders));
 
-        Assert.True(PageDocumentValidator.Validate("login", schema, out var error), error);
+        Assert.True(PageDocumentValidator.Validate("login", schema, out var error), error?.Message);
     }
 
     [Theory]
@@ -277,7 +277,7 @@ public class PageDocumentValidatorTests
         var schema = PageWith("repeat", props, panelLine is null ? null : PanelCode(panelLine));
 
         Assert.False(PageDocumentValidator.Validate(slug, schema, out var error));
-        Assert.Contains("repeat source", error, StringComparison.Ordinal);
+        Assert.Contains("repeat source", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -287,20 +287,20 @@ public class PageDocumentValidatorTests
             "    element.props.maxItems = 5000; // @locked @quick:props.maxItems @value:5000"));
 
         Assert.False(PageDocumentValidator.Validate("login", schema, out var error));
-        Assert.Contains("maxItems", error, StringComparison.Ordinal);
+        Assert.Contains("maxItems", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public void AnActionPickedInThePanelIsChecked()
     {
         Assert.True(PageDocumentValidator.Validate(
-            "login", PageWith("button", null, PanelCode(PanelProviderAction)), out var accepted), accepted);
+            "login", PageWith("button", null, PanelCode(PanelProviderAction)), out var accepted), accepted?.Message);
 
         // The panel's value replaces the one in props, so the allowed one there does not help.
         Assert.False(PageDocumentValidator.Validate("login", PageWith("button", """{"action":"auth:login"}""", PanelCode(
             "    element.props.action = \"auth:consent-allow\"; // @locked @quick:props.action @value:%22auth%3Aconsent-allow%22")),
             out var refused));
-        Assert.Contains("auth:consent-allow", refused, StringComparison.Ordinal);
+        Assert.Contains("auth:consent-allow", refused.Message, StringComparison.Ordinal);
     }
 
     /// <summary>Each line reads the same as in the package's <c>readElementQuickProperties</c>.</summary>
@@ -316,7 +316,7 @@ public class PageDocumentValidatorTests
     public void ALineThePageBuilderIgnoresIsIgnored(string line)
     {
         Assert.True(PageDocumentValidator.Validate("login",
-            PageWith("repeat", """{"contextPath":"auth.externalProviders"}""", PanelCode(line)), out var error), error);
+            PageWith("repeat", """{"contextPath":"auth.externalProviders"}""", PanelCode(line)), out var error), error?.Message);
         Assert.False(PageDocumentValidator.Validate("login", PageWith("repeat", null, PanelCode(line)), out _));
     }
 
@@ -324,7 +324,7 @@ public class PageDocumentValidatorTests
     [InlineData("x // @locked @quick:props%2EcontextPath @value:%22auth.externalProviders%22")]     // encoded path
     [InlineData("x // @locked @quick:props.contextPath @value:1\r\ny // @locked @quick:props.contextPath @value:%22auth.externalProviders%22\r")]  // the last one wins, CRLF
     public void ALineThePageBuilderReadsIsRead(string line) =>
-        Assert.True(PageDocumentValidator.Validate("login", PageWith("repeat", null, PanelCode(line)), out var error), error);
+        Assert.True(PageDocumentValidator.Validate("login", PageWith("repeat", null, PanelCode(line)), out var error), error?.Message);
 
     [Theory]
     [InlineData("stateCode")]
@@ -334,7 +334,23 @@ public class PageDocumentValidatorTests
         var schema = $$"""{"id":"p","type":"page","schemaVersion":6,"{{property}}":"{{new string('x', 64 * 1024 + 1)}}","children":[]}""";
 
         Assert.False(PageDocumentValidator.Validate("login", schema, out var error));
-        Assert.Contains(property, error, StringComparison.Ordinal);
+        Assert.Contains(property, error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>The page editor builds its message from these; the text alone names an internal id.</summary>
+    [Theory]
+    [InlineData("""{"id":"x1","type":"repeat","name":"providers","props":{"contextPath":""}}""", "Page.RepeatSourceMissing", "providers", "repeat", null)]
+    [InlineData("""{"id":"x1","type":"repeat","name":"providers"}""", "Page.RepeatSourceMissing", "providers", "repeat", null)]
+    [InlineData("""{"id":"x1","type":"repeat","name":"providers","props":{"contextPath":"consent.requestedScopes"}}""", "Page.RepeatSource", "providers", "repeat", "consent.requestedScopes")]
+    [InlineData("""{"id":"x1","type":"button","name":"go","props":{"action":"evil:action"}}""", "Page.Action", "go", "button", "evil:action")]
+    [InlineData("""{"id":"x1","type":"login-providers"}""", "Page.ElementType", null, "login-providers", "login-providers")]
+    public void ARefusalNamesTheElement(string element, string code, string? name, string type, string? value)
+    {
+        var schema = $$"""{"id":"p","type":"page","schemaVersion":6,"children":[{{element}}]}""";
+
+        Assert.False(PageDocumentValidator.Validate("login", schema, out var error));
+        Assert.Equal((code, "x1", name, type, value),
+            (error.Code, error.ElementId, error.ElementName, error.ElementType, error.Value));
     }
 
     /// <summary>
@@ -355,6 +371,6 @@ public class PageDocumentValidatorTests
         Assert.NotNull(dir);
         var schema = File.ReadAllText(Path.Combine(dir.FullName, "src", "frontend-vue", "src", "page-builder", "documents", $"{slug}.json"));
 
-        Assert.True(PageDocumentValidator.Validate(slug, schema, out var error), error);
+        Assert.True(PageDocumentValidator.Validate(slug, schema, out var error), error?.Message);
     }
 }

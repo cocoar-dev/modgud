@@ -84,7 +84,7 @@ The runtime always serves the **published** revision, never the draft. Variants 
 
 **Rollback** re-publishes an earlier revision as a *new* revision, recording which revision it came from. History is never rewritten, so the audit trail of what was live and when stays intact. Each variant keeps its **last 100 revisions**; older ones are pruned.
 
-Validation happens at the publish boundary, not at save time. A structurally invalid document can be saved as a draft, but publishing or activating it returns `400` with the reason — for example `Root node must be an object with type 'page'`. The action and data source of an element are checked wherever they are stored: in the document, or in the element code the properties panel writes.
+Validation happens at the publish boundary, not at save time. A structurally invalid document can be saved as a draft, but publishing or activating it returns `400` with the reason. The page editor shows it in your language and names the element, for example `"providers" (repeat) needs a data source`. API clients get `{Code, Message, ElementId, ElementName, ElementType, Value}`: a stable code such as `Page.RepeatSourceMissing`, the reason in English, the element at fault, and the value that was refused or the limit that was exceeded. The action and data source of an element are checked wherever they are stored: in the document, or in the element code the properties panel writes.
 
 ## Storage
 

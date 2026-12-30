@@ -189,7 +189,7 @@ public static class CustomizationPagesEndpoints
             {
                 if (!PageCompositionDocumentService.ValidateAndCompilePage(
                         slug, variant.Schema, doc?.PageCompositions ?? [], out var legacyRuntime, out var legacyError))
-                    return Results.BadRequest(new { Message = legacyError });
+                    return Results.BadRequest(legacyError);
                 PublishDraft(variant, legacyRuntime, publishedBy: null);
             }
 
@@ -224,7 +224,7 @@ public static class CustomizationPagesEndpoints
             if (variant is null) return Results.NotFound();
             if (!PageCompositionDocumentService.ValidateAndCompilePage(
                     slug, variant.Schema, doc?.PageCompositions ?? [], out var runtimeSchema, out var validationError))
-                return Results.BadRequest(new { Message = validationError });
+                return Results.BadRequest(validationError);
 
             PublishDraft(variant, runtimeSchema, http.User.Identity?.Name);
             doc!.UpdatedAt = DateTimeOffset.UtcNow;
@@ -257,7 +257,7 @@ public static class CustomizationPagesEndpoints
             if (target is null) return Results.NotFound();
             if (!PageCompositionDocumentService.ValidateAndCompilePage(
                     slug, target.Schema, doc?.PageCompositions ?? [], out var runtimeSchema, out var validationError))
-                return Results.BadRequest(new { Message = validationError });
+                return Results.BadRequest(validationError);
 
             variant.Schema = target.Schema;
             PublishDraft(variant, runtimeSchema, http.User.Identity?.Name, rollbackOfRevision: revision);
@@ -323,7 +323,7 @@ public static class CustomizationPagesEndpoints
                     return Results.BadRequest(new { Message = "No such variant for this slot." });
                 if (!PageCompositionDocumentService.ValidateAndCompilePage(
                         slug, variant.Schema, doc.PageCompositions ?? [], out var runtimeSchema, out var validationError))
-                    return Results.BadRequest(new { Message = validationError });
+                    return Results.BadRequest(validationError);
                 PublishDraft(variant, runtimeSchema, publishedBy: null);
             }
 
