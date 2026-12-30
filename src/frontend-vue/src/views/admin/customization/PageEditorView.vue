@@ -300,7 +300,6 @@ watch([slot, variantId], load, { immediate: true })
       :config="pageConfig"
       :composition-repository="compositionRepository"
       composition-management="consume"
-      authoring-mode="code"
       :preview-context="previewContext"
       :preview-locale="authPageLocale(language)"
       :preview-theme="previewTheme"

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { useHttpClient } from '@/composables/useHttpClient'
+import { SIGN_IN_TIMEOUT_MS, useHttpClient } from '@/composables/useHttpClient'
 
 /**
  * UI configuration from the server — loaded once at startup. Sourced from
@@ -141,7 +141,7 @@ function applyBranding(branding: BrandingConfig): void {
 }
 
 export const useAppConfigStore = defineStore('appConfig', () => {
-  const http = useHttpClient('/api/app-info')
+  const http = useHttpClient('/api/app-info').withTimeout(SIGN_IN_TIMEOUT_MS)
   const config = ref<AppConfig>({ ...defaults })
   const loaded = ref(false)
 

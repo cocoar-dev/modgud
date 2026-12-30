@@ -227,6 +227,36 @@ public class PageBuilderFeatureFlagTests : IntegrationTestBase
         finally { settings.Features.PageBuilder = false; }
     }
 
+    [Theory]
+    [InlineData("publish")]
+    [InlineData("activate")]
+    public async Task A_refused_page_answers_with_the_reason_and_the_element(string step)
+    {
+        var settings = Factory.Services.GetRequiredService<AppSettings>();
+        settings.Features.PageBuilder = true;
+        var ct = TestContext.Current.CancellationToken;
+        try
+        {
+            const string variants = "/api/admin/customization/pages/login/variants";
+            const string schema = "{\"id\":\"page\",\"type\":\"page\",\"schemaVersion\":6,\"children\":[{\"id\":\"r\",\"type\":\"repeat\",\"name\":\"providers\"}]}";
+            var created = await Client.PostAsJsonAsync(variants, new { Name = $"Refused {step}", Schema = schema }, ct);
+            using var variant = JsonDocument.Parse(await created.Content.ReadAsStringAsync(ct));
+            var id = variant.RootElement.GetProperty("Id").GetString();
+
+            var refused = step == "publish"
+                ? await Client.PostAsync($"{variants}/{id}/publish", null, ct)
+                : await Client.PutAsJsonAsync("/api/admin/customization/pages/login/active", new { ActiveVariantId = id }, ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            using var error = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(ct));
+            Assert.Equal("Page.RepeatSourceMissing", error.RootElement.GetProperty("Code").GetString());
+            Assert.Equal("providers", error.RootElement.GetProperty("ElementName").GetString());
+            Assert.Equal("repeat", error.RootElement.GetProperty("ElementType").GetString());
+            Assert.Equal("Node 'r' has no repeat source.", error.RootElement.GetProperty("Message").GetString());
+        }
+        finally { settings.Features.PageBuilder = false; }
+    }
+
     // ── legacy migration ──
 
     [Fact]

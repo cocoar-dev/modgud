@@ -24,6 +24,9 @@ const http = useHttpClient('/api/account/mfa')
 const sharedKey = ref('')
 const authenticatorUri = ref('')
 const verificationCode = ref('')
+// A full code submits itself. After a refusal the field starts over, empty and focused: replacing
+// single digits of the refused code would submit after each of them.
+const attempt = ref(0)
 const error = ref('')
 const submitting = ref(false)
 const loading = ref(true)
@@ -57,6 +60,8 @@ async function verifyCode() {
     props.close(true)
   } catch {
     error.value = t('profile.mfaSetup.invalidCode', {}, 'Invalid code. Please try again.')
+    verificationCode.value = ''
+    attempt.value++
   } finally {
     submitting.value = false
   }
@@ -92,6 +97,7 @@ async function verifyCode() {
         <div class="space-y-4">
           <CoarFormField :label="t('profile.mfaSetup.verificationCode', {}, 'Verification Code')">
             <CoarOtpInput
+              :key="attempt"
               v-model="verificationCode"
               type="numeric"
               :length="6"

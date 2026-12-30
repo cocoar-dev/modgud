@@ -94,15 +94,18 @@ class HttpClient {
   private readonly basePath: string;
   private readonly pathSegments: readonly string[];
   private readonly params: ReadonlyMap<string, string>;
+  private readonly timeoutMs: number | undefined;
 
   constructor(
     basePath: string,
     pathSegments: readonly string[] = [],
     params: ReadonlyMap<string, string> = new Map(),
+    timeoutMs?: number,
   ) {
     this.basePath = basePath;
     this.pathSegments = pathSegments;
     this.params = params;
+    this.timeoutMs = timeoutMs;
   }
 
   // ---------------------------------------------------------------------------
@@ -118,6 +121,7 @@ class HttpClient {
       this.basePath,
       [...this.pathSegments, ...segments],
       this.params,
+      this.timeoutMs,
     );
   }
 
@@ -128,7 +132,7 @@ class HttpClient {
   setQueryParameter(key: string, value: string): HttpClient {
     const next = new Map(this.params);
     next.set(key, value);
-    return new HttpClient(this.basePath, this.pathSegments, next);
+    return new HttpClient(this.basePath, this.pathSegments, next, this.timeoutMs);
   }
 
   /**
@@ -137,9 +141,18 @@ class HttpClient {
    */
   setOptionalQueryParameter(key: string, value: string | undefined | null): HttpClient {
     if (value === undefined || value === null) {
-      return new HttpClient(this.basePath, this.pathSegments, this.params);
+      return new HttpClient(this.basePath, this.pathSegments, this.params, this.timeoutMs);
     }
     return this.setQueryParameter(key, value);
+  }
+
+  /**
+   * Give up on a request that has no answer after `ms`. It then rejects like a lost
+   * connection, not with an HttpClientError; the server may still have processed it.
+   * Returns a new HttpClient instance.
+   */
+  withTimeout(ms: number): HttpClient {
+    return new HttpClient(this.basePath, this.pathSegments, this.params, ms);
   }
 
   // ---------------------------------------------------------------------------
@@ -197,6 +210,7 @@ class HttpClient {
 
     const headers: Record<string, string> = {};
     const init: RequestInit = { method, headers };
+    if (this.timeoutMs !== undefined) init.signal = AbortSignal.timeout(this.timeoutMs);
 
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json';
@@ -269,5 +283,8 @@ export class HttpClientError extends Error {
 export function useHttpClient(basePath: string): HttpClient {
   return new HttpClient(basePath);
 }
+
+/** For the requests a signed-out user waits on: long enough for a slow server, but not forever. */
+export const SIGN_IN_TIMEOUT_MS = 30_000
 
 export type { HttpClient };

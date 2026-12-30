@@ -57,7 +57,10 @@ const allowedElements = [
   'modgud-brand-header',
 ] as const
 
-type Copy = Record<'username' | 'password' | 'remember' | 'email' | 'otpCode' | 'approvedScopes', string>
+type Copy = Record<
+  'username' | 'password' | 'remember' | 'email' | 'otpCode' | 'approvedScopes' | 'externalProviders' | 'requestedScopes',
+  string
+>
 
 const COPY: Record<AuthPageLocale, Copy> = {
   de: {
@@ -67,6 +70,8 @@ const COPY: Record<AuthPageLocale, Copy> = {
     email: 'E-Mail',
     otpCode: '6-stelliger Code',
     approvedScopes: 'Freigegebene Berechtigungen',
+    externalProviders: 'Externe Anbieter',
+    requestedScopes: 'Angeforderte Berechtigungen',
   },
   en: {
     username: 'Username',
@@ -75,6 +80,8 @@ const COPY: Record<AuthPageLocale, Copy> = {
     email: 'Email',
     otpCode: '6-digit code',
     approvedScopes: 'Approved scopes',
+    externalProviders: 'External providers',
+    requestedScopes: 'Requested scopes',
   },
 }
 
@@ -153,8 +160,10 @@ function actionsFor(slot: AuthPageSlot, locale: AuthPageLocale): PageConfig['ava
  * Host data a document may read. `runtime.viewState` carries what
  * `config.availableStates` used to declare; its `allowedValues` is what turns
  * the condition editor's free-text box back into a dropdown.
+ * An array is a data source for a repeat; only the one the backend's PageDocumentValidator
+ * accepts for the slot is offered.
  */
-function contextFieldsFor(slot: AuthPageSlot): PageConfig['contextFields'] {
+function contextFieldsFor(slot: AuthPageSlot, copy: Copy): PageConfig['contextFields'] {
   return [
     { path: 'branding.productName', type: 'string' },
     { path: 'branding.showLegal', type: 'boolean' },
@@ -169,28 +178,30 @@ function contextFieldsFor(slot: AuthPageSlot): PageConfig['contextFields'] {
     { path: 'auth.magicLinkEnabled', type: 'boolean' },
     { path: 'auth.registrationEnabled', type: 'boolean' },
     { path: 'auth.loginEmail', type: 'string' },
-    {
+    ...(slot === 'login' ? [{
       path: 'auth.externalProviders',
-      type: 'array',
+      label: copy.externalProviders,
+      type: 'array' as const,
       itemFields: [
-        { path: 'id', type: 'string' },
-        { path: 'name', type: 'string' },
-        { path: 'color', type: 'string' },
+        { path: 'id', type: 'string' as const },
+        { path: 'name', type: 'string' as const },
+        { path: 'color', type: 'string' as const },
       ],
-    },
+    }] : []),
     { path: 'consent.clientName', type: 'string' },
     { path: 'consent.clientHostname', type: 'string' },
     { path: 'consent.isDynamicallyRegistered', type: 'boolean' },
-    {
+    ...(slot === 'consent' ? [{
       path: 'consent.requestedScopes',
-      type: 'array',
+      label: copy.requestedScopes,
+      type: 'array' as const,
       itemFields: [
-        { path: 'name', type: 'string' },
-        { path: 'displayName', type: 'string' },
-        { path: 'description', type: 'string' },
-        { path: 'required', type: 'boolean' },
+        { path: 'name', type: 'string' as const },
+        { path: 'displayName', type: 'string' as const },
+        { path: 'description', type: 'string' as const },
+        { path: 'required', type: 'boolean' as const },
       ],
-    },
+    }] : []),
     { path: 'feedback.message', type: 'string' },
     { path: 'feedback.success', type: 'boolean' },
     { path: 'runtime.viewState', type: 'string', allowedValues: [...authViewStates(slot)] },
@@ -213,7 +224,7 @@ export function createAuthPageConfig(
     allowCustomFields: false,
     dataContract: dataContractFor(slot, copy),
     availableActions: actionsFor(slot, locale),
-    contextFields: contextFieldsFor(slot),
+    contextFields: contextFieldsFor(slot, copy),
     elementTypes: modgudElements,
     locales: [
       { id: 'de', label: 'Deutsch' },
@@ -223,14 +234,6 @@ export function createAuthPageConfig(
     // Mirrors the ceiling the backend validator enforces, so an author is told
     // in the editor rather than at publish time.
     documentLimits: { maxNodes: 500, maxDepth: 30 },
-    // Replaces the removed preview fixtures: the host owns the sizes, and
-    // every auth surface is checked at Modgud's narrow mobile viewport too.
-    previewViewports: [
-      { id: 'phone', label: 'Phone · 390', width: 390, height: 844 },
-      { id: 'tablet', label: 'Tablet · 768', width: 768, height: 1024 },
-      { id: 'desktop', label: 'Desktop · 1280', width: 1280, height: 800 },
-      { id: 'fluid', label: 'Fluid' },
-    ],
     assetResolver: (id: string) => `/api/assets/${encodeURIComponent(id)}`,
     pickAsset,
     visualMarkup: createAuthVisualMarkupConfig(pageTheme ?? null),

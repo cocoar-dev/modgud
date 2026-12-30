@@ -41,7 +41,7 @@ public class PageCompositionDocumentServiceTests
         """;
 
         Assert.True(PageCompositionDocumentService.ValidateAndCompilePage(
-            "login", authoring, compositions, out var runtime, out var error), error);
+            "login", authoring, compositions, out var runtime, out var error), error?.Message);
         Assert.DoesNotContain("composition", runtime, StringComparison.Ordinal);
         Assert.Contains("\"id\":\"instance\"", runtime, StringComparison.Ordinal);
         Assert.Contains("\"id\":\"title\"", runtime, StringComparison.Ordinal);
@@ -63,7 +63,7 @@ public class PageCompositionDocumentServiceTests
         ]}
         """;
 
-        Assert.True(PageCompositionDocumentService.ValidateReferences(page, [composition], out var error), error);
+        Assert.True(PageCompositionDocumentService.ValidateReferences(page, [composition], out var error), error?.Message);
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public class PageCompositionDocumentServiceTests
         ]}
         """;
         Assert.False(PageCompositionDocumentService.ValidateReferences(missingPage, [], out var missingError));
-        Assert.Contains("missing@1 is missing", missingError);
+        Assert.Contains("missing@1 is missing", missingError.Message);
 
         var a = Definition("a", 1,
             """{"id":"a-root","type":"stack","name":"a","props":{},"composition":{"id":"b","version":"1"},"children":[]}""");
@@ -88,7 +88,7 @@ public class PageCompositionDocumentServiceTests
         """;
 
         Assert.False(PageCompositionDocumentService.ValidateReferences(cyclePage, [a, b], out var cycleError));
-        Assert.Contains("cycle detected", cycleError, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("cycle detected", cycleError.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     private static PageComposition Definition(string id, int version, string root) => new()

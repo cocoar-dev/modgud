@@ -1,7 +1,13 @@
+<script setup lang="ts">
+import { useI18n } from '@cocoar/vue-localization'
+
+const { t } = useI18n()
+</script>
+
 <template>
   <div class="brand-preview" aria-hidden="true">
     <div class="logo-placeholder">M</div>
-    <strong>Application branding</strong>
+    <strong>{{ t('modgud.pageBuilder.brandHeader', {}, 'Application branding') }}</strong>
   </div>
 </template>
 

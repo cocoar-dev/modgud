@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, provide, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useHttpClient, HttpClientError } from '@/composables/useHttpClient'
+import { useHttpClient, HttpClientError, SIGN_IN_TIMEOUT_MS } from '@/composables/useHttpClient'
+import { leavePage } from '@/composables/useLoginRedirect'
 import { useI18n, useLocalization } from '@cocoar/vue-localization'
 import {
   CoarNotice,
@@ -37,7 +38,7 @@ const { t, language } = useI18n()
 const localization = useLocalization()!
 const route = useRoute()
 const router = useRouter()
-const consentHttp = useHttpClient('/connect/consent')
+const consentHttp = useHttpClient('/connect/consent').withTimeout(SIGN_IN_TIMEOUT_MS)
 const appConfig = useAppConfigStore()
 const branding = computed(() => appConfig.config.Branding)
 
@@ -90,6 +91,9 @@ const consentPageConfig = computed(() => createAuthPageConfig(
 ))
 const consentFallbackSchema = computed(() => createDefaultAuthPageSchema('consent'))
 const customConsentSchema = ref<PageNode | null>(null)
+// Without a consent request there is nothing to decide. The built-in card says why; a custom
+// page could only show its buttons, and pages realms have saved do.
+const showCustomConsent = computed(() => customConsentSchema.value !== null && phase.value !== 'error')
 // B10-PA03 — host-owned; a custom page document cannot hide or reword it.
 const clientWarning = computed(() => consentClientWarning(model.value))
 const consentViewState = computed(() => submitting.value ? 'submitting' : phase.value)
@@ -214,7 +218,8 @@ onMounted(async () => {
   }
 })
 
-async function submit(approved: boolean, selectedScopes?: string[]) {
+/** Sends the decision. A failure is in `error` and rejects with the same message, for a custom page to show. */
+async function decide(approved: boolean, selectedScopes?: string[]) {
   if (!model.value || submitting.value) return
   submitting.value = true
   error.value = ''
@@ -235,13 +240,13 @@ async function submit(approved: boolean, selectedScopes?: string[]) {
       // Result.RedirectUrl points at /connect/authorize?<query> — a
       // server-side endpoint Vue Router cannot navigate to. Full-page
       // assign so the OIDC dance continues on the backend.
-      window.location.assign(result.RedirectUrl)
+      await leavePage(result.RedirectUrl)
     } else if (result.ReturnsToClient) {
       // Deny — the backend re-enters /connect/authorize with a deny marker;
       // OpenIddict then emits the RFC 6749 access_denied error to the client's
       // redirect_uri (honoring its response_mode + iss). RedirectUrl is a
       // same-origin /connect/authorize URL, so full-page-assign into it.
-      window.location.assign(result.RedirectUrl)
+      await leavePage(result.RedirectUrl)
     } else {
       // Defensive fallback: no client redirect available — render the denial
       // state inline (not reached while the backend always re-enters authorize).
@@ -267,14 +272,20 @@ async function submit(approved: boolean, selectedScopes?: string[]) {
     } else {
       error.value = t('common.connectionError', {}, 'Connection to server failed.')
     }
+    throw new Error(error.value)
   } finally {
     submitting.value = false
   }
 }
 
+/** For the built-in page, whose template shows `error`. */
+async function submit(approved: boolean) {
+  await decide(approved).catch(() => {})
+}
+
 const customConsentActions: Record<string, ActionHandler> = {
-  'auth:consent-deny': () => submit(false, []),
-  'auth:consent-allow': (values: ActionValues) => submit(
+  'auth:consent-deny': () => decide(false, []),
+  'auth:consent-allow': (values: ActionValues) => decide(
     true,
     Array.isArray(values.approvedScopes)
       ? values.approvedScopes.filter((value): value is string => typeof value === 'string')
@@ -308,7 +319,7 @@ function scopeDescription(name: string, fallback: string | null | undefined): st
       {{ language === 'de' ? 'EN' : 'DE' }}
     </button>
     <div
-      v-if="customConsentSchema && clientWarning"
+      v-if="showCustomConsent && clientWarning"
       class="fixed top-0 inset-x-0 z-50 flex justify-center p-3 pointer-events-none"
       data-testid="consent-client-warning">
       <CoarNotice variant="warning" class="w-full max-w-md pointer-events-auto">
@@ -321,10 +332,10 @@ function scopeDescription(name: string, fallback: string | null | undefined): st
       </CoarNotice>
     </div>
     <AuthRuntimePageRenderer
-      v-if="customConsentSchema"
+      v-if="showCustomConsent"
       page-id="auth-consent"
       class="w-full min-h-screen"
-      :schema="customConsentSchema"
+      :schema="customConsentSchema!"
       :config="consentPageConfig"
       :actions="customConsentActions"
       :fallback-schema="consentFallbackSchema"

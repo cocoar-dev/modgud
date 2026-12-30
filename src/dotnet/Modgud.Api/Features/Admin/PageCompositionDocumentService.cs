@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -122,20 +123,20 @@ public static class PageCompositionDocumentService
     public static bool ValidateReferences(
         string documentJson,
         IReadOnlyCollection<PageComposition> compositions,
-        out string error)
+        [NotNullWhen(false)] out PageDocumentError? error)
     {
         try
         {
             var document = JsonNode.Parse(documentJson);
             if (document is null)
             {
-                error = "Page document is empty.";
+                error = new("Page.Malformed", "Page document is empty.");
                 return false;
             }
 
             var byId = compositions.ToDictionary(item => item.Id, StringComparer.Ordinal);
             var visited = new HashSet<string>(StringComparer.Ordinal);
-            var validationError = string.Empty;
+            PageDocumentError? failure = null;
 
             bool Visit(string id, string version, List<string> stack)
             {
@@ -145,7 +146,7 @@ public static class PageCompositionDocumentService
                 {
                     var cycle = stack.Skip(cycleIndex).Append(key)
                         .Select(item => item.Replace('\0', '@'));
-                    validationError = $"Composition cycle detected: {string.Join(" → ", cycle)}";
+                    failure = new("Page.CompositionCycle", $"Composition cycle detected: {string.Join(" → ", cycle)}");
                     return false;
                 }
                 if (visited.Contains(key)) return true;
@@ -153,21 +154,21 @@ public static class PageCompositionDocumentService
                     || !int.TryParse(version, out var versionNumber)
                     || composition.Versions.FirstOrDefault(item => item.Number == versionNumber) is not { } definition)
                 {
-                    validationError = $"Composition {id}@{version} is missing.";
+                    failure = new("Page.CompositionMissing", $"Composition {id}@{version} is missing.") { Value = $"{id}@{version}" };
                     return false;
                 }
 
                 var root = JsonNode.Parse(definition.Root);
                 if (root is null)
                 {
-                    validationError = $"Composition {id}@{version} has an invalid root.";
+                    failure = new("Page.CompositionInvalid", $"Composition {id}@{version} has an invalid root.") { Value = $"{id}@{version}" };
                     return false;
                 }
                 var nextStack = stack.Append(key).ToList();
                 var nestedReferences = CollectReferences(root, out var referenceError);
-                if (!string.IsNullOrEmpty(referenceError))
+                if (referenceError is not null)
                 {
-                    validationError = referenceError;
+                    failure = referenceError;
                     return false;
                 }
                 foreach (var (nestedId, nestedVersion) in nestedReferences)
@@ -180,7 +181,7 @@ public static class PageCompositionDocumentService
             }
 
             var documentReferences = CollectReferences(document, out var documentReferenceError);
-            if (!string.IsNullOrEmpty(documentReferenceError))
+            if (documentReferenceError is not null)
             {
                 error = documentReferenceError;
                 return false;
@@ -189,16 +190,16 @@ public static class PageCompositionDocumentService
             {
                 if (!Visit(id, version, []))
                 {
-                    error = validationError;
+                    error = failure!;
                     return false;
                 }
             }
-            error = string.Empty;
+            error = null;
             return true;
         }
         catch (JsonException ex)
         {
-            error = $"Schema is not valid JSON: {ex.Message}";
+            error = new("Page.Malformed", $"Schema is not valid JSON: {ex.Message}");
             return false;
         }
     }
@@ -208,7 +209,7 @@ public static class PageCompositionDocumentService
         string authoringSchema,
         IReadOnlyCollection<PageComposition> compositions,
         out string runtimeSchema,
-        out string error)
+        [NotNullWhen(false)] out PageDocumentError? error)
     {
         runtimeSchema = string.Empty;
         if (!ValidateReferences(authoringSchema, compositions, out error)) return false;
@@ -218,7 +219,7 @@ public static class PageCompositionDocumentService
             var runtime = JsonNode.Parse(authoringSchema);
             if (runtime is null)
             {
-                error = "Page document is empty.";
+                error = new("Page.Malformed", "Page document is empty.");
                 return false;
             }
             StripCompositionMetadata(runtime);
@@ -227,26 +228,32 @@ public static class PageCompositionDocumentService
         }
         catch (JsonException ex)
         {
-            error = $"Schema is not valid JSON: {ex.Message}";
+            error = new("Page.Malformed", $"Schema is not valid JSON: {ex.Message}");
             return false;
         }
     }
 
     private static IEnumerable<(string Id, string Version)> CollectReferences(
         JsonNode node,
-        out string error)
+        out PageDocumentError? error)
     {
         var result = new List<(string, string)>();
-        var collectionError = string.Empty;
+        PageDocumentError? collectionError = null;
         void Walk(JsonNode current)
         {
-            if (!string.IsNullOrEmpty(collectionError) || current is not JsonObject obj) return;
+            if (collectionError is not null || current is not JsonObject obj) return;
             if (obj.TryGetPropertyValue("composition", out var reference))
             {
                 if (!TryReference(reference, out var id, out var version))
                 {
-                    var nodeId = TryString(obj, "id", out var value) ? value : "unknown";
-                    collectionError = $"Element {nodeId} contains an invalid composition reference. Both id and version are required.";
+                    var nodeId = TryString(obj, "id", out var value) ? value : null;
+                    collectionError = new("Page.CompositionReference",
+                        $"Element {nodeId ?? "unknown"} contains an invalid composition reference. Both id and version are required.")
+                    {
+                        ElementId = nodeId,
+                        ElementName = TryString(obj, "name", out var name) ? name : null,
+                        ElementType = TryString(obj, "type", out var type) ? type : null,
+                    };
                     return;
                 }
                 result.Add((id, version));

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { useHttpClient } from '@/composables/useHttpClient'
+import { SIGN_IN_TIMEOUT_MS, useHttpClient } from '@/composables/useHttpClient'
 import { useSignalR } from '@/composables/useSignalR'
 import type { AuthUser, EmailOtpStatus, LoginResponse } from '@/models/auth'
 
@@ -15,10 +15,10 @@ interface UserHubEvent {
 }
 
 export const useAuthStore = defineStore('auth', () => {
-  const http = useHttpClient('/api/account')
-  const emailOtpHttp = useHttpClient('/api/account/email-otp')
-  const passwordlessOtpHttp = useHttpClient('/api/account/passwordless-otp')
-  const magicLinkHttp = useHttpClient('/api/account/magic-link')
+  const http = useHttpClient('/api/account').withTimeout(SIGN_IN_TIMEOUT_MS)
+  const emailOtpHttp = useHttpClient('/api/account/email-otp').withTimeout(SIGN_IN_TIMEOUT_MS)
+  const passwordlessOtpHttp = useHttpClient('/api/account/passwordless-otp').withTimeout(SIGN_IN_TIMEOUT_MS)
+  const magicLinkHttp = useHttpClient('/api/account/magic-link').withTimeout(SIGN_IN_TIMEOUT_MS)
   const signalr = useSignalR()
 
   const user = ref<AuthUser | null>(null)

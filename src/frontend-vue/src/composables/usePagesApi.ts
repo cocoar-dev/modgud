@@ -2,6 +2,9 @@
 // realm-global (`/api/admin/customization/pages`); Applications only *select*
 // one of those realm variants per slot (`/api/app/{appId}/pages`).
 
+import { useI18n } from '@cocoar/vue-localization'
+import { pagePublishErrorText, type PageDocumentError } from '@/page-builder/pagePublishError'
+
 export interface PageVariantSummary {
   Id: string
   Name: string
@@ -50,16 +53,22 @@ export interface AppSlotDto {
 
 export interface VariantPayload { Name: string; Schema: string }
 
-async function ok<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    const body = await res.json().catch(() => null) as { Message?: string } | null
-    throw new Error(body?.Message ?? `HTTP ${res.status}`)
-  }
-  return res.json() as Promise<T>
-}
+/** Reads the answers; a refused page rejects with the reason in the user's language. */
+function useAnswers() {
+  const { t } = useI18n()
 
-async function okEmpty(res: Response): Promise<void> {
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  async function okEmpty(res: Response): Promise<void> {
+    if (res.ok) return
+    const body = await res.json().catch(() => null) as PageDocumentError | null
+    throw new Error((body && pagePublishErrorText(body, t)) || `HTTP ${res.status}`)
+  }
+
+  async function ok<T>(res: Response): Promise<T> {
+    await okEmpty(res)
+    return res.json() as Promise<T>
+  }
+
+  return { ok, okEmpty }
 }
 
 const acceptJson: RequestInit = { headers: { Accept: 'application/json' } }
@@ -75,6 +84,7 @@ function jsonInit(method: string, body: unknown): RequestInit {
 const enc = encodeURIComponent
 
 export function useRealmPagesApi() {
+  const { ok, okEmpty } = useAnswers()
   const base = '/api/admin/customization/pages'
   return {
     listSlots: async () => ok<{ Slots: RealmSlotDto[] }>(await fetch(base, acceptJson)),
@@ -99,11 +109,13 @@ export function useRealmPagesApi() {
   }
 }
 
-export function useAppPagesApi(applicationId: string) {
-  const base = `/api/app/${enc(applicationId)}/pages`
+export function useAppPagesApi() {
+  const { ok, okEmpty } = useAnswers()
+  const base = (applicationId: string) => `/api/app/${enc(applicationId)}/pages`
   return {
-    listSlots: async () => ok<{ Slots: AppSlotDto[] }>(await fetch(base, acceptJson)),
-    setActive: async (slug: string, inherit: boolean, activeVariantId: string | null) =>
-      okEmpty(await fetch(`${base}/${enc(slug)}/active`, jsonInit('PUT', { Inherit: inherit, ActiveVariantId: activeVariantId }))),
+    listSlots: async (applicationId: string) =>
+      ok<{ Slots: AppSlotDto[] }>(await fetch(base(applicationId), acceptJson)),
+    setActive: async (applicationId: string, slug: string, inherit: boolean, activeVariantId: string | null) =>
+      okEmpty(await fetch(`${base(applicationId)}/${enc(slug)}/active`, jsonInit('PUT', { Inherit: inherit, ActiveVariantId: activeVariantId }))),
   }
 }

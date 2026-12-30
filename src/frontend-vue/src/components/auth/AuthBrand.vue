@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from '@cocoar/vue-localization'
 import { useAppConfigStore } from '@/stores/appconfig.store'
 
 withDefaults(defineProps<{
@@ -12,6 +13,7 @@ withDefaults(defineProps<{
   showLegal: true,
 })
 
+const { t } = useI18n()
 const appConfig = useAppConfigStore()
 const branding = computed(() => appConfig.config.Branding)
 </script>
@@ -28,8 +30,8 @@ const branding = computed(() => appConfig.config.Branding)
       {{ branding.ProductName || 'Modgud' }}
     </h1>
     <div v-if="showLegal && (appConfig.config.Legal.TermsOfServiceUrl || appConfig.config.Legal.PrivacyPolicyUrl)" class="mt-2 flex justify-center gap-3 text-xs text-surface-400">
-      <a v-if="appConfig.config.Legal.TermsOfServiceUrl" :href="appConfig.config.Legal.TermsOfServiceUrl" target="_blank" rel="noopener noreferrer">Terms</a>
-      <a v-if="appConfig.config.Legal.PrivacyPolicyUrl" :href="appConfig.config.Legal.PrivacyPolicyUrl" target="_blank" rel="noopener noreferrer">Privacy</a>
+      <a v-if="appConfig.config.Legal.TermsOfServiceUrl" :href="appConfig.config.Legal.TermsOfServiceUrl" target="_blank" rel="noopener noreferrer">{{ t('auth.legal.terms', {}, 'Terms') }}</a>
+      <a v-if="appConfig.config.Legal.PrivacyPolicyUrl" :href="appConfig.config.Legal.PrivacyPolicyUrl" target="_blank" rel="noopener noreferrer">{{ t('auth.legal.privacy', {}, 'Privacy') }}</a>
     </div>
   </div>
 </template>

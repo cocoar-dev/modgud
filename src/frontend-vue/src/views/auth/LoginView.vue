@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onErrorCaptured, provide } from 'vue'
+import { ref, computed, onMounted, onErrorCaptured, provide, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.store'
 import { useAppConfigStore } from '@/stores/appconfig.store'
 import AuthBrand from '@/components/auth/AuthBrand.vue'
-import { useHttpClient, HttpClientError } from '@/composables/useHttpClient'
+import { useHttpClient, HttpClientError, SIGN_IN_TIMEOUT_MS } from '@/composables/useHttpClient'
 import { loginErrorText } from './loginErrors'
 import { usePasskeySupport } from '@/composables/usePasskeySupport'
-import { useLoginRedirect } from '@/composables/useLoginRedirect'
+import { leavePage, useLoginRedirect } from '@/composables/useLoginRedirect'
 import { useI18n, useLocalization } from '@cocoar/vue-localization'
 import {
   CoarNotice,
@@ -33,6 +33,7 @@ import {
 } from '@/page-builder/authPageConfig'
 import { createAuthRuntimeContext, isPasskeyAvailable } from '@/page-builder/authPageContext'
 import AuthRuntimePageRenderer from '@/page-builder/AuthRuntimePageRenderer.vue'
+import { pageNodeAction } from '@/page-builder/loginPageMethods'
 import {
   LOGIN_PAGE_RUNTIME_KEY,
   type ExternalLoginDto,
@@ -76,6 +77,16 @@ const emailOtpCode = ref('')
 const submitting = ref(false)
 const error = ref('')
 
+// Chrome shows saved credentials as soon as the page is there, but hands their values over
+// only with the first click or key. A sign-in button disabled until then looks dead, and that
+// first click on it is lost. The style below starts an animation on a filled field, which is
+// the only sign of it a page gets.
+const autofillPending = ref(false)
+function onFieldAnimation(event: AnimationEvent) {
+  if (event.animationName.startsWith('login-autofilled')) autofillPending.value = !userName.value || !password.value
+}
+watch([userName, password], ([name, secret]) => { if (name && secret) autofillPending.value = false })
+
 // External auth (OIDC + SAML) — fetched anonymously, enabled providers only.
 // Kind decides the entry-point URL (OIDC challenge vs SAML SP-initiated).
 const externalLogins = ref<ExternalLoginDto[]>([])
@@ -112,7 +123,7 @@ function startExternalLogin(idp: ExternalLoginDto) {
   const target = idp.Kind === 'Saml'
     ? `/saml/${encodeURIComponent(idp.Slug)}/login?returnUrl=${encodeURIComponent(returnUrl)}`
     : `/api/account/external-login/${idp.Id}/start?returnUrl=${encodeURIComponent(returnUrl)}`
-  window.location.href = target
+  return leavePage(target)
 }
 provide(LOGIN_PAGE_RUNTIME_KEY, { branding, externalLogins, startExternalLogin })
 loadExternalLogins()
@@ -197,8 +208,7 @@ function schemaContains(node: PageNode, id: string): boolean {
  * that named its switcher differently got a second one drawn by the host.
  */
 function schemaWiresAction(node: PageNode, action: string): boolean {
-  const props = (node as { props?: Record<string, unknown> }).props
-  if (props?.action === action) return true
+  if (pageNodeAction(node) === action) return true
   return 'children' in node && Array.isArray(node.children)
     ? node.children.some(child => schemaWiresAction(child, action))
     : false
@@ -301,7 +311,7 @@ async function resumeSecondFactor() {
       // Nothing to raise (another tab did it meanwhile): what this page knows about the
       // session is stale, and the route guard would send the user straight back here.
       await authStore.fetchMe()
-      finishLogin()
+      await finishLogin()
     }
   } catch {
     // No session to raise (expired, signed out elsewhere): a normal sign-in follows.
@@ -326,7 +336,7 @@ async function performCredentialLogin(name: string, secret: string, remember: bo
     } else if (result?.RequiresMfa) {
       await enterSecondFactor(result.MfaMethods ?? [])
     } else {
-      finishLogin()
+      await finishLogin()
     }
   } catch (e) {
     throw new Error(loginErrorMessage(e))
@@ -403,7 +413,7 @@ const customLoginActions: Record<string, ActionHandler> = {
   'auth:request-login-code': async (values) => {
     error.value = ''
     primaryOtpEmail.value = requiredString(values, 'email').trim()
-    await authStore.requestPasswordlessOtp(primaryOtpEmail.value, redirectTarget.value)
+    await requestLoginCode()
     step.value = 'primary-otp'
   },
   'auth:verify-login-code': async (values) => {
@@ -420,7 +430,7 @@ const customLoginActions: Record<string, ActionHandler> = {
         applySecureSetup(result)
         return
       }
-      finishLogin()
+      await finishLogin()
     } catch (e) {
       if (e instanceof HttpClientError) {
         throw new Error(errorDetail(e) ?? t('auth.mfa.invalidCode', {}, 'Invalid code. Please try again.'))
@@ -433,7 +443,7 @@ const customLoginActions: Record<string, ActionHandler> = {
       step.value = 'credentials'
       return
     }
-    await authStore.requestPasswordlessOtp(primaryOtpEmail.value, redirectTarget.value)
+    await requestLoginCode()
   },
   'auth:back-to-email': () => {
     step.value = 'credentials'
@@ -459,7 +469,7 @@ const customLoginActions: Record<string, ActionHandler> = {
       ? externalLogins.value.find(item => item.Id === providerId)
       : undefined
     if (!provider) throw new Error(t('auth.idp.notEnabled', {}, 'This identity provider is not available.'))
-    startExternalLogin(provider)
+    return startExternalLogin(provider)
   },
   'legal:terms': () => {
     if (appConfig.config.Legal.TermsOfServiceUrl) window.location.assign(appConfig.config.Legal.TermsOfServiceUrl)
@@ -501,7 +511,7 @@ async function handleMfaLogin() {
 
   try {
     await authStore.mfaLogin(totpCode.value.replace(/[\s-]/g, ''), rememberMe.value)
-    finishLogin()
+    await finishLogin()
   } catch (e) {
     if (e instanceof HttpClientError) {
       error.value = t('auth.mfa.invalidCode', {}, 'Invalid code. Please try again.')
@@ -520,7 +530,7 @@ async function handleEmailOtpLogin() {
 
   try {
     await authStore.emailOtpLogin(emailOtpCode.value.replace(/[\s-]/g, ''), rememberMe.value)
-    finishLogin()
+    await finishLogin()
   } catch (e) {
     if (e instanceof HttpClientError) {
       error.value = errorDetail(e) ?? t('auth.mfa.invalidCode', {}, 'Invalid code. Please try again.')
@@ -546,19 +556,28 @@ function startLoginCode() {
   step.value = 'primary-otp'
 }
 
+/** Sends the code; a failure rejects with the message to show. */
+async function requestLoginCode() {
+  try {
+    await authStore.requestPasswordlessOtp(primaryOtpEmail.value.trim(), redirectTarget.value)
+  } catch (e) {
+    throw new Error(e instanceof HttpClientError
+      ? errorDetail(e) ?? t('auth.loginCode.requestFailed', {}, 'The code could not be sent. Please try again.')
+      : t('common.connectionError', {}, 'Connection to server failed.'))
+  }
+}
+
 async function handleLoginCodeRequest() {
   if (!primaryOtpEmail.value.trim() || submitting.value) return
   submitting.value = true
   error.value = ''
   try {
-    await authStore.requestPasswordlessOtp(primaryOtpEmail.value.trim(), redirectTarget.value)
+    await requestLoginCode()
     loginCode.value = ''
     loginCodeRequested.value = true
     step.value = 'primary-otp'
   } catch (e) {
-    error.value = e instanceof HttpClientError
-      ? errorDetail(e) ?? t('auth.loginCode.requestFailed', {}, 'The code could not be sent. Please try again.')
-      : t('common.connectionError', {}, 'Connection to server failed.')
+    error.value = e instanceof Error ? e.message : String(e)
   } finally {
     submitting.value = false
   }
@@ -573,7 +592,7 @@ async function handleLoginCodeLogin() {
       primaryOtpEmail.value.trim(), loginCode.value.replace(/[\s-]/g, ''), rememberMe.value, redirectTarget.value)
     if (result?.RequiresMfa) await enterSecondFactor(result.MfaMethods ?? [])
     else if (result?.RequiresSecureSetup) applySecureSetup(result)
-    else finishLogin()
+    else await finishLogin()
   } catch (e) {
     // A wrong or expired code is the common case: say it in the page's language.
     error.value = e instanceof HttpClientError
@@ -625,14 +644,14 @@ function backToMfaChoice() {
 
 async function onSecureSetupComplete() {
   await authStore.fetchMe()
-  finishLogin()
+  await finishLogin()
 }
 
 async function onSecureSetupPostpone() {
   // User is authenticated (cookie set during password login) but chose to delay 2FA setup.
   // Only offered while the grace period is still active.
   await authStore.fetchMe()
-  finishLogin()
+  await finishLogin()
 }
 
 async function onSecureSetupLogout() {
@@ -641,7 +660,7 @@ async function onSecureSetupLogout() {
 }
 
 // ── Passkey Login ──
-const passkeyHttp = useHttpClient('/api/account/passkey')
+const passkeyHttp = useHttpClient('/api/account/passkey').withTimeout(SIGN_IN_TIMEOUT_MS)
 
 async function handlePasskeyLogin(reportToRenderer = false) {
   passkeyLoading.value = true
@@ -685,7 +704,7 @@ async function handlePasskeyLogin(reportToRenderer = false) {
       .setQueryParameter('rememberMe', String(rememberMe.value))
       .post(assertion)
     await authStore.fetchMe()
-    finishLogin()
+    await finishLogin()
   } catch (e: any) {
     if (e.name === 'NotAllowedError') {
       // User cancelled
@@ -778,7 +797,12 @@ function bufferToBase64Url(buffer: ArrayBuffer): string {
 
       <CoarCard v-else elevated>
         <!-- Step 1: Username + Password (or passwordless alternatives) -->
-        <form v-if="step === 'credentials'" class="space-y-4" @submit.prevent="handleCredentialsSubmit">
+        <form
+          v-if="step === 'credentials'"
+          class="credentials-form space-y-4"
+          @submit.prevent="handleCredentialsSubmit"
+          @animationstart="onFieldAnimation"
+        >
           <!-- Password login (hidden at Level 2) -->
           <template v-if="appConfig.config.InternalLoginEnabled && !isPasswordless()">
             <CoarFormField required :label="t('auth.login.username', {}, 'Username')">
@@ -805,7 +829,7 @@ function bufferToBase64Url(buffer: ArrayBuffer): string {
 
             <CoarButton
               type="submit"
-              :disabled="!userName.trim() || !password"
+              :disabled="!autofillPending && (!userName.trim() || !password)"
               :loading="submitting"
               full-width
             >
@@ -1042,6 +1066,14 @@ function bufferToBase64Url(buffer: ArrayBuffer): string {
 </template>
 
 <style scoped>
+/* Tells onFieldAnimation that the browser filled the password. */
+.credentials-form :deep(input[type='password']:autofill) {
+  animation: login-autofilled 1ms;
+}
+@keyframes login-autofilled {
+  from { outline-offset: 0; }
+}
+
 .custom-login-error {
   position: fixed;
   z-index: 5;

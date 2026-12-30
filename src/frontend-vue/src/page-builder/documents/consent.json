@@ -72,21 +72,29 @@
                   "id": "consent-terms",
                   "type": "link",
                   "props": {
-                    "label": "Terms",
+                    "label": {
+                      "source": "translation",
+                      "key": "page.consentTerms.label",
+                      "fallback": "Terms"
+                    },
                     "action": "legal:terms"
                   },
                   "name": "consentTerms",
-                  "elementCode": "defineElement({ // @locked\n  compute(element, page) { // @locked\n    // Properties Panel values // @locked @quick:start\n    element.props.label = \"Terms\"; // @locked @quick:props.label @value:%22Terms%22\n    // Custom code (overrides values above) // @locked @quick:end @slot:compute\n    // Configure this element. Page inputs live on page.*.\n  }, // @locked\n  actions: { // @locked\n    async click(element, page, action) { // @locked @slot:click\n\n    }, // @locked\n  }, // @locked\n}) // @locked"
+                  "elementCode": "defineElement({ // @locked\n  compute(element, page) { // @locked\n    // Properties Panel values // @locked @quick:start\n    element.props.label = i18n.text(\"page.consentTerms.label\", undefined, \"Terms\"); // @locked @quick:props.label @value:%7B%22source%22%3A%22translation%22%2C%22key%22%3A%22page.consentTerms.label%22%2C%22fallback%22%3A%22Terms%22%7D\n    // Custom code (overrides values above) // @locked @quick:end @slot:compute\n    // Configure this element. Page inputs live on page.*.\n  }, // @locked\n  actions: { // @locked\n    async click(element, page, action) { // @locked @slot:click\n\n    }, // @locked\n  }, // @locked\n}) // @locked"
                 },
                 {
                   "id": "consent-privacy",
                   "type": "link",
                   "props": {
-                    "label": "Privacy",
+                    "label": {
+                      "source": "translation",
+                      "key": "page.consentPrivacy.label",
+                      "fallback": "Privacy"
+                    },
                     "action": "legal:privacy"
                   },
                   "name": "consentPrivacy",
-                  "elementCode": "defineElement({ // @locked\n  compute(element, page) { // @locked\n    // Properties Panel values // @locked @quick:start\n    element.props.label = \"Privacy\"; // @locked @quick:props.label @value:%22Privacy%22\n    // Custom code (overrides values above) // @locked @quick:end @slot:compute\n    // Configure this element. Page inputs live on page.*.\n  }, // @locked\n  actions: { // @locked\n    async click(element, page, action) { // @locked @slot:click\n\n    }, // @locked\n  }, // @locked\n}) // @locked"
+                  "elementCode": "defineElement({ // @locked\n  compute(element, page) { // @locked\n    // Properties Panel values // @locked @quick:start\n    element.props.label = i18n.text(\"page.consentPrivacy.label\", undefined, \"Privacy\"); // @locked @quick:props.label @value:%7B%22source%22%3A%22translation%22%2C%22key%22%3A%22page.consentPrivacy.label%22%2C%22fallback%22%3A%22Privacy%22%7D\n    // Custom code (overrides values above) // @locked @quick:end @slot:compute\n    // Configure this element. Page inputs live on page.*.\n  }, // @locked\n  actions: { // @locked\n    async click(element, page, action) { // @locked @slot:click\n\n    }, // @locked\n  }, // @locked\n}) // @locked"
                 }
               ],
               "name": "consentLegal",
@@ -197,12 +205,6 @@
                 "source": "context",
                 "operator": "equals",
                 "value": "submitting",
-                "path": "runtime.viewState"
-              },
-              {
-                "source": "context",
-                "operator": "equals",
-                "value": "error",
                 "path": "runtime.viewState"
               }
             ]
@@ -496,7 +498,9 @@
       "page.consentIdentity.text": "App-Identität: {hostname}",
       "page.scopeRequired.text": "Erforderlich",
       "page.consentDeny.label": "Ablehnen",
-      "page.consentAllow.label": "Zulassen"
+      "page.consentAllow.label": "Zulassen",
+      "page.consentTerms.label": "Nutzungsbedingungen",
+      "page.consentPrivacy.label": "Datenschutz"
     },
     "en": {
       "page.consentLoadingState.text": "Loading authorization request…",
@@ -508,7 +512,9 @@
       "page.consentIdentity.text": "App identity: {hostname}",
       "page.scopeRequired.text": "Required",
       "page.consentDeny.label": "Deny",
-      "page.consentAllow.label": "Allow"
+      "page.consentAllow.label": "Allow",
+      "page.consentTerms.label": "Terms",
+      "page.consentPrivacy.label": "Privacy"
     }
   },
   "rootCode": "definePageRoot({\n  compute(page) {\n    page.style.padding = '16px'\n    \n  },\n})"

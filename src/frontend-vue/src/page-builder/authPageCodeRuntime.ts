@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, onMounted, ref, type ComputedRef, type Ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, type ComputedRef, type Ref } from 'vue'
 import {
   breakpointForWidth,
   definePageRuntimeHost,
@@ -27,11 +27,25 @@ export function useAuthPageCodeRuntime(options: {
     breakpoint: breakpointForWidth(width.value),
   }))
 
-  return usePageCodeRuntime({
+  const runtime = usePageCodeRuntime({
     pageId: computed(() => options.pageId),
     schema: options.schema,
     context: options.context,
     viewport,
     runtimeHost: authRuntimeHost,
   })
+
+  // A faulty element keeps its last good values and the page goes on, so nothing on it says
+  // that the author's code failed. The list repeats on every run; log each error once.
+  const logged = new Set<string>()
+  watch(runtime.pageCodeErrors, (errors) => {
+    for (const { nodeId, code, phase, message } of errors) {
+      const line = `[auth-page] ${options.pageId}: ${code} code of "${nodeId}" failed to ${phase}: ${message}`
+      if (logged.has(line)) continue
+      logged.add(line)
+      console.warn(line)
+    }
+  })
+
+  return runtime
 }
