@@ -67,7 +67,11 @@
     }
   },
   "auth": {
+    "registration": {
+      "notAvailable": "Die Registrierung ist nicht verfügbar."
+    },
     "login": {
+      "missingFields": "Bitte alle erforderlichen Felder ausfüllen.",
       "subtitle": "Melden Sie sich an, um fortzufahren.",
       "username": "Benutzername",
       "password": "Passwort",
@@ -157,6 +161,7 @@
       "back": "Zurück"
     },
     "magicLink": {
+      "notAvailable": "Die Anmeldung per Link ist nicht verfügbar.",
       "emailLabel": "E-Mail-Adresse",
       "emailPlaceholder": "email@beispiel.de",
       "sendLink": "Link senden",
@@ -197,6 +202,7 @@
       "email": "E-Mail"
     },
     "forgotPassword": {
+      "usernameRequired": "Bitte Benutzername oder E-Mail-Adresse eingeben.",
       "title": "Passwort zurücksetzen",
       "instructions": "Geben Sie Ihren Benutzernamen oder Ihre E-Mail-Adresse ein. Sie erhalten einen Link zum Zurücksetzen des Passworts.",
       "usernameOrEmail": "Benutzername oder E-Mail",
@@ -223,6 +229,10 @@
       "backToLogin": "Zurück zur Anmeldung"
     },
     "idp": {
+      "noUserBranded": "Mit dieser Identität ist kein {app}-Konto verknüpft, und neue Konten werden nicht automatisch angelegt.",
+      "emailConflictBranded": "Ein {app}-Konto mit dieser E-Mail-Adresse existiert bereits. Bitte wenden Sie sich an Ihren Administrator.",
+      "linkingDisabled": "Dieser Anmeldeanbieter kann nicht mit einem bestehenden Konto verknüpft werden.",
+      "linkedToOtherBranded": "Diese Identität ist bereits mit einem anderen {app}-Konto verknüpft.",
       "notEnabled": "Dieser Identity Provider ist nicht verfügbar.",
       "invalidToken": "Der Identity Provider hat keine gültige Antwort geliefert.",
       "unlinked": "Diese externe Identität wurde getrennt. Bitte Administrator kontaktieren.",
@@ -260,6 +270,13 @@
     "tabPrivacy": "Datenschutz",
     "tabPreferences": "Einstellungen",
     "sessions": {
+      "revokeClient": "Diese App abmelden",
+      "absoluteExpiry": "Neue Anmeldung nötig ab:",
+      "noClientSessions": "Keine Sitzungen in Apps.",
+      "clientTitle": "Angemeldete Apps und Geräte",
+      "noBrowserSessions": "Keine Browser-Sitzungen.",
+      "browserTitle": "Browser- und SSO-Sitzungen",
+      "confirmRevokeClient": "Diese App wirklich abmelden?",
       "title": "Aktive Sitzungen",
       "description": "Geräte, mit denen du derzeit angemeldet bist.",
       "current": "Aktuelle Sitzung",
@@ -2624,6 +2641,7 @@
     "appAccessDenied": "Dein Konto ist dieser App nicht zugewiesen. Melde dich mit einem anderen Konto an oder bitte deinen Administrator um Zugang."
   },
   "consent": {
+    "retry": "Erneut versuchen",
     "title": "{client} autorisieren",
     "subtitle": "Prüfe welchen Zugriff diese App anfragt.",
     "required": "Pflicht",
@@ -2847,6 +2865,10 @@
     "search": "Suchen…"
   },
   "logout": {
+    "localOnlyBranded": "Nur von {app}",
+    "signInAgain": "Erneut anmelden",
+    "signedOutHint": "Ihre Sitzung wurde sicher beendet.",
+    "signedOut": "Abgemeldet",
     "everywhere": "Überall abmelden",
     "everywhereHint": "Beendet auch deine Sitzung bei",
     "federatedPrompt": "Du hast dich angemeldet über",
