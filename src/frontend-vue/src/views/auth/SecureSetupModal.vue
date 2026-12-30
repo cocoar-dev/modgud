@@ -49,6 +49,9 @@ const setupComplete = ref(false)
 const totpSharedKey = ref('')
 const totpAuthUri = ref('')
 const totpCode = ref('')
+// A full code submits itself. After a refusal the field starts over, empty and focused: replacing
+// single digits of the refused code would submit after each of them.
+const totpAttempt = ref(0)
 const totpLoading = ref(false)
 
 async function startTotpSetup() {
@@ -75,6 +78,8 @@ async function verifyTotp() {
     setupComplete.value = true
   } catch {
     error.value = t('auth.secureSetup.invalidCode', {}, 'Invalid code. Please try again.')
+    totpCode.value = ''
+    totpAttempt.value++
   } finally {
     submitting.value = false
   }
@@ -177,7 +182,14 @@ function bufferToBase64Url(b: ArrayBuffer): string {
           </details>
 
           <CoarFormField :label="t('auth.secureSetup.totpVerifyLabel', {}, 'Verification Code')">
-            <CoarOtpInput v-model="totpCode" type="numeric" :length="6" auto-focus @complete="verifyTotp" />
+            <CoarOtpInput
+              :key="totpAttempt"
+              v-model="totpCode"
+              type="numeric"
+              :length="6"
+              auto-focus
+              @complete="verifyTotp"
+            />
           </CoarFormField>
 
           <CoarNotice v-if="error" variant="error">{{ error }}</CoarNotice>

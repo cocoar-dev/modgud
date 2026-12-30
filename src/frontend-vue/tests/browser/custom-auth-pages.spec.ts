@@ -57,6 +57,8 @@ async function open(page: Page, path: string, options: {
     'GET /api/auth/deletion-status': { IsPending: false },
     'POST /api/account/login': {},
     'POST /api/account/passwordless-otp/request': {},
+    'POST /api/account/mfa/setup': { SharedKey: 'SYNTHETIC', AuthenticatorUri: 'otpauth://totp/synthetic?secret=SYNTHETIC' },
+    'POST /api/account/mfa/verify': {},
     'POST /api/account/passwordless-otp/login': {},
     'GET /connect/consent': {
       Ticket: 't', ClientId: 'synthetic', ClientName: 'Synthetic App', IsDynamicallyRegistered: false,
@@ -188,6 +190,28 @@ test('fixed login: credentials the browser still holds back do not block the but
   await button(page, 'Sign in').click()
   await expect(page.getByText('Continuation reached')).toBeVisible()
   expect(app.count('POST /api/account/login')).toBe(1)
+})
+
+test('authenticator setup: a refused code clears the field, the next one submits once', async ({ page }) => {
+  const app = await open(page, loginPath, {
+    pages: {},
+    answers: {
+      'POST /api/account/login': [{ body: { RequiresSecureSetup: true } }],
+      'POST /api/account/mfa/verify': [{ status: 400 }],
+    },
+  })
+  await credentials(page)
+  await button(page, 'Sign in').click()
+  await page.getByText('Authenticator App').first().click()
+  const digits = page.locator('input[inputmode="numeric"]')
+  await digits.first().click()
+  await page.keyboard.type('111111')
+  await expect(page.getByText('Invalid code. Please try again.')).toBeVisible()
+  await expect(digits.first()).toBeFocused()
+  await expect(digits.last()).toHaveValue('')
+  await page.keyboard.type('222222')
+  await expect(page.getByText('Account secured!')).toBeVisible()
+  expect(app.count('POST /api/account/mfa/verify')).toBe(2)
 })
 
 test('login: faulty code of one element is logged and leaves the sign-in usable', async ({ page }) => {
