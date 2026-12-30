@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onErrorCaptured, provide } from 'vue'
+import { ref, computed, onMounted, onErrorCaptured, provide, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.store'
 import { useAppConfigStore } from '@/stores/appconfig.store'
@@ -76,6 +76,16 @@ const totpCode = ref('')
 const emailOtpCode = ref('')
 const submitting = ref(false)
 const error = ref('')
+
+// Chrome shows saved credentials as soon as the page is there, but hands their values over
+// only with the first click or key. A sign-in button disabled until then looks dead, and that
+// first click on it is lost. The style below starts an animation on a filled field, which is
+// the only sign of it a page gets.
+const autofillPending = ref(false)
+function onFieldAnimation(event: AnimationEvent) {
+  if (event.animationName.startsWith('login-autofilled')) autofillPending.value = !userName.value || !password.value
+}
+watch([userName, password], ([name, secret]) => { if (name && secret) autofillPending.value = false })
 
 // External auth (OIDC + SAML) — fetched anonymously, enabled providers only.
 // Kind decides the entry-point URL (OIDC challenge vs SAML SP-initiated).
@@ -787,7 +797,12 @@ function bufferToBase64Url(buffer: ArrayBuffer): string {
 
       <CoarCard v-else elevated>
         <!-- Step 1: Username + Password (or passwordless alternatives) -->
-        <form v-if="step === 'credentials'" class="space-y-4" @submit.prevent="handleCredentialsSubmit">
+        <form
+          v-if="step === 'credentials'"
+          class="credentials-form space-y-4"
+          @submit.prevent="handleCredentialsSubmit"
+          @animationstart="onFieldAnimation"
+        >
           <!-- Password login (hidden at Level 2) -->
           <template v-if="appConfig.config.InternalLoginEnabled && !isPasswordless()">
             <CoarFormField required :label="t('auth.login.username', {}, 'Username')">
@@ -814,7 +829,7 @@ function bufferToBase64Url(buffer: ArrayBuffer): string {
 
             <CoarButton
               type="submit"
-              :disabled="!userName.trim() || !password"
+              :disabled="!autofillPending && (!userName.trim() || !password)"
               :loading="submitting"
               full-width
             >
@@ -1051,6 +1066,14 @@ function bufferToBase64Url(buffer: ArrayBuffer): string {
 </template>
 
 <style scoped>
+/* Tells onFieldAnimation that the browser filled the password. */
+.credentials-form :deep(input[type='password']:autofill) {
+  animation: login-autofilled 1ms;
+}
+@keyframes login-autofilled {
+  from { outline-offset: 0; }
+}
+
 .custom-login-error {
   position: fixed;
   z-index: 5;

@@ -171,6 +171,25 @@ test('built-in login: autofill unlocks the button', async ({ page }) => {
   await expect(button(page, 'Sign in')).toBeEnabled()
 })
 
+// Chrome shows saved credentials on load but keeps their values until the first click or key. A
+// test browser saves no passwords, so the test sends the animation the browser would start.
+test('fixed login: credentials the browser still holds back do not block the button', async ({ page }) => {
+  const app = await open(page, loginPath, { pages: {} })
+  const secret = page.locator('input[type=password]')
+  await expect(button(page, 'Sign in')).toBeDisabled()
+  await secret.evaluate((input) => {
+    const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules])
+    const autofill = rules.find((rule): rule is CSSStyleRule =>
+      rule instanceof CSSStyleRule && rule.selectorText.includes(':autofill') && rule.style.animationName !== '')
+    input.dispatchEvent(new AnimationEvent('animationstart', { animationName: autofill?.style.animationName, bubbles: true }))
+  })
+  await expect(button(page, 'Sign in')).toBeEnabled()
+  await credentials(page)
+  await button(page, 'Sign in').click()
+  await expect(page.getByText('Continuation reached')).toBeVisible()
+  expect(app.count('POST /api/account/login')).toBe(1)
+})
+
 test('login: faulty code of one element is logged and leaves the sign-in usable', async ({ page }) => {
   const warnings: string[] = []
   page.on('console', (message) => { if (message.type() === 'warning') warnings.push(message.text()) })
